@@ -44,11 +44,19 @@ img { max-width: 100%; display: block; }
 .dangerButton { align-items: center; background: #fff1f2; border: 0; border-radius: 12px; color: var(--red); display: inline-flex; font-weight: 700; gap: 7px; min-height: 32px; padding: 0 12px; font-size: 13px; }
 
 /* Shell */
-.appShell { display: grid; grid-template-columns: 64px 1fr; min-height: 100vh; }
-.sideRail { align-items: center; background: #fff; border-right: 1px solid var(--line); display: flex; flex-direction: column; gap: 24px; padding-top: 28px; }
-.sideRail a, .sideRail svg { color: #5c6f8d; }
+.appShell { display: grid; grid-template-columns: 72px 1fr; min-height: 100vh; transition: grid-template-columns .2s ease; }
+.appShell.railExpanded { grid-template-columns: 220px 1fr; }
+.sideRail { align-items: stretch; background: #fff; border-right: 1px solid var(--line); display: flex; flex-direction: column; gap: 10px; padding: 18px 12px; transition: width .2s ease, transform .2s ease; z-index: 30; }
+.sideRail a, .sideRail .railToggle { align-items: center; border-radius: 13px; color: #5c6f8d; display: flex; gap: 12px; min-height: 42px; padding: 0 12px; white-space: nowrap; }
+.sideRail a.active { background: #e9fff5; color: var(--green); font-weight: 800; }
+.sideRail a span, .sideRail .railToggle span { display: none; }
+.sideRail.open a span, .sideRail.open .railToggle span { display: inline; }
+.sideRail svg { color: currentColor; flex: 0 0 auto; }
 .workspace { min-width: 0; }
 .topBar { align-items: center; background: #fff; border-bottom: 1px solid var(--line); display: flex; height: 64px; justify-content: space-between; padding: 0 24px; }
+.menuButton { align-items: center; background: transparent; border: 0; color: #304866; cursor: pointer; display: inline-flex; font-weight: 800; gap: 10px; justify-content: center; min-height: 38px; padding: 0 8px; }
+.railToggle { width: 100%; }
+.railBackdrop { display: none; }
 
 /* Nav */
 .adminNavLinks { display: flex; gap: 4px; overflow-x: auto; padding: 14px 17px 0; }
@@ -71,8 +79,13 @@ img { max-width: 100%; display: block; }
 /* Data Table */
 .dataPanel { background: #fff; border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 2px 8px rgba(11,28,58,.06); margin: 0 17px 24px; overflow-x: auto; padding-top: 14px; }
 .panelTools { align-items: center; display: flex; flex-wrap: wrap; gap: 10px; padding: 0 14px 14px; }
+.panelTools button { align-items: center; background: #fff; border: 1px solid var(--line); border-radius: 12px; color: #253757; display: inline-flex; gap: 7px; min-height: 36px; padding: 0 13px; }
+.panelTools .activeTool { background: #e9fff5; border-color: #98f0ca; color: var(--green); font-weight: 800; }
 .searchBox { align-items: center; background: #fff; border: 1px solid var(--line); border-radius: 999px; display: flex; flex: 1; gap: 9px; max-width: 340px; min-height: 36px; padding: 0 13px; }
 .searchBox input { background: transparent; border: 0; font-size: 14px; min-height: 36px; outline: 0; width: 100%; }
+.filterBar { align-items: end; border-top: 1px solid var(--line); display: flex; flex-wrap: wrap; gap: 12px; padding: 14px; }
+.filterBar label { color: #15243f; display: grid; flex: 1; font-size: 13px; font-weight: 800; gap: 7px; min-width: 170px; }
+.filterBar select { border: 1px solid var(--line); border-radius: 12px; min-height: 40px; padding: 0 12px; }
 .dataPanel table { border-collapse: collapse; min-width: 680px; width: 100%; }
 .dataPanel th { background: #f7f9fc; color: #5c7093; font-size: 12px; text-align: left; text-transform: uppercase; }
 .dataPanel th, .dataPanel td { border-top: 1px solid var(--line); padding: 14px; }
@@ -103,7 +116,11 @@ img { max-width: 100%; display: block; }
 .tableActions { display: flex; gap: 8px; }
 
 @media (max-width: 720px) {
-  .appShell { grid-template-columns: 1fr; }
-  .sideRail { display: none; }
+  .appShell, .appShell.railExpanded { grid-template-columns: 1fr; }
+  .sideRail { bottom: 0; box-shadow: 18px 0 40px rgba(11,28,58,.12); display: flex; left: 0; position: fixed; top: 0; transform: translateX(-105%); width: 230px; }
+  .sideRail.open { transform: translateX(0); }
+  .sideRail a span, .sideRail .railToggle span { display: inline; }
+  .railBackdrop { background: rgba(11,28,58,.28); border: 0; display: block; inset: 0; position: fixed; z-index: 25; }
+  .topBar { padding: 0 16px; }
   .metricGrid { grid-template-columns: 1fr; }
 }

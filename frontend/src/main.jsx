@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { BrowserRouter, Link, Navigate, Route, Routes, useNavigate, useParams } from 'react-router-dom';
+import { BrowserRouter, Link, Navigate, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom';
 import {
   BadgeDollarSign,
   Bell,
@@ -108,18 +108,49 @@ function StoreNav({ cartCount = 0, searchValue = '', onSearchChange, onSearchSub
 }
 
 function AppShell({ children }) {
+  const [railOpen, setRailOpen] = useState(false);
+  const location = useLocation();
+  const navigate = useNavigate();
+  const links = [
+    ['/seller', 'Dashboard', <Store size={19} />],
+    ['/seller/products', 'Products', <Package size={19} />],
+    ['/seller/orders', 'Orders', <ShoppingCart size={19} />],
+    ['/seller/ai', 'AI Assistant', <Sparkles size={19} />],
+    ['/seller/settings', 'Settings', <Settings size={19} />]
+  ];
+  const signOut = () => {
+    localStorage.removeItem('bazaarx_token');
+    localStorage.removeItem('bazaarx_user');
+    navigate('/login');
+  };
+
   return (
-    <div className="appShell">
-      <aside className="sideRail">
-        <Menu size={19} />
-        <Link to="/seller"><Store size={19} /></Link>
-        <Link to="/seller/products"><Package size={19} /></Link>
-        <Link to="/seller/orders"><ShoppingCart size={19} /></Link>
-        <Link to="/seller/ai"><Sparkles size={19} /></Link>
-        <Link to="/seller/settings"><Settings size={19} /></Link>
+    <div className={railOpen ? 'appShell railExpanded' : 'appShell'}>
+      {railOpen && <button className="railBackdrop" type="button" aria-label="Close menu" onClick={() => setRailOpen(false)} />}
+      <aside className={railOpen ? 'sideRail open' : 'sideRail'}>
+        <button className="menuButton railToggle" type="button" aria-label="Toggle menu" onClick={() => setRailOpen((open) => !open)}>
+          <Menu size={19} />
+          <span>Seller</span>
+        </button>
+        {links.map(([href, label, icon]) => (
+          <Link
+            className={location.pathname === href ? 'active' : ''}
+            key={href}
+            to={href}
+            onClick={() => setRailOpen(false)}
+            title={label}
+          >
+            {icon}
+            <span>{label}</span>
+          </Link>
+        ))}
       </aside>
       <main className="workspace">
-        <div className="topBar"><Menu size={20} /><Bell size={20} /><span /></div>
+        <div className="topBar">
+          <button className="menuButton" type="button" aria-label="Open menu" onClick={() => setRailOpen((open) => !open)}><Menu size={20} /></button>
+          <button className="softButton" type="button" onClick={signOut}>Sign Out</button>
+          <Bell size={20} />
+        </div>
         {children}
       </main>
     </div>

@@ -107,18 +107,44 @@ function Login({ auth }) {
 }
 
 function AdminShell({ auth, children }) {
+  const [railOpen, setRailOpen] = useState(false);
+  const location = useLocation();
+  const links = [
+    ['/', 'Overview', <Store size={19} />],
+    ['/sellers', 'Sellers', <Users size={19} />],
+    ['/customers', 'Customers', <Users size={19} />],
+    ['/products', 'Products', <Box size={19} />],
+    ['/orders', 'Orders', <ShoppingCart size={19} />],
+    ['/plans', 'Plans', <BadgeDollarSign size={19} />]
+  ];
+
   return (
-    <div className="appShell">
-      <aside className="sideRail">
-        <Menu size={19} />
-        <Link to="/"><Store size={19} /></Link>
-        <Link to="/sellers"><Users size={19} /></Link>
-        <Link to="/products"><Box size={19} /></Link>
-        <Link to="/orders"><ShoppingCart size={19} /></Link>
-        <Link to="/plans"><BadgeDollarSign size={19} /></Link>
+    <div className={railOpen ? 'appShell railExpanded' : 'appShell'}>
+      {railOpen && <button className="railBackdrop" type="button" aria-label="Close menu" onClick={() => setRailOpen(false)} />}
+      <aside className={railOpen ? 'sideRail open' : 'sideRail'}>
+        <button className="menuButton railToggle" type="button" aria-label="Toggle menu" onClick={() => setRailOpen((open) => !open)}>
+          <Menu size={19} />
+          <span>Admin</span>
+        </button>
+        {links.map(([href, label, icon]) => (
+          <Link
+            className={location.pathname === href ? 'active' : ''}
+            key={href}
+            to={href}
+            onClick={() => setRailOpen(false)}
+            title={label}
+          >
+            {icon}
+            <span>{label}</span>
+          </Link>
+        ))}
       </aside>
       <main className="workspace">
-        <div className="topBar"><Menu size={20} /><button className="softButton" onClick={auth.logout}>Sign Out</button><Bell size={20} /></div>
+        <div className="topBar">
+          <button className="menuButton" type="button" aria-label="Open menu" onClick={() => setRailOpen((open) => !open)}><Menu size={20} /></button>
+          <button className="softButton" onClick={auth.logout}>Sign Out</button>
+          <Bell size={20} />
+        </div>
         <AdminNav />
         {children}
       </main>
@@ -152,7 +178,7 @@ function Metric({ icon, label, value }) {
   return <div className="metricCard">{icon && <span className="metricIcon">{icon}</span>}<h2>{value}</h2><p>{label}</p></div>;
 }
 
-function DataPanel({ search, children, q = '', onSearchChange = () => {} }) {
+function DataPanel({ search, children, q = '', onSearchChange = () => {}, onFilterClick, filtersActive = false }) {
   return (
     <div className="dataPanel">
       <div className="panelTools">
@@ -165,7 +191,7 @@ function DataPanel({ search, children, q = '', onSearchChange = () => {} }) {
             onChange={(event) => onSearchChange(event.target.value)}
           />
         </div>
-        <button><Filter size={16} /> Filters</button>
+        {onFilterClick && <button className={filtersActive ? 'activeTool' : ''} type="button" onClick={onFilterClick}><Filter size={16} /> Filters</button>}
       </div>
       {children}
     </div>
@@ -202,6 +228,8 @@ function UsersPage({ role, title, subtitle }) {
   const [users, setUsers] = useState([]);
   const [error, setError] = useState('');
   const [q, setQ] = useState('');
+  const [showFilters, setShowFilters] = useState(false);
+  const [statusFilter, setStatusFilter] = useState('');
   const [updating, setUpdating] = useState(null);
 
   const load = () => {
@@ -222,21 +250,36 @@ function UsersPage({ role, title, subtitle }) {
     }
   };
 
-  const filtered = users.filter((u) =>
-    !q || u.name.toLowerCase().includes(q.toLowerCase()) || u.email.toLowerCase().includes(q.toLowerCase())
-  );
+  const filtered = users.filter((u) => {
+    const matchesSearch = !q || u.name.toLowerCase().includes(q.toLowerCase()) || u.email.toLowerCase().includes(q.toLowerCase());
+    const matchesStatus = !statusFilter || u.status === statusFilter;
+    return matchesSearch && matchesStatus;
+  });
 
   return (
     <>
       <PageTitle title={title} subtitle={subtitle} />
       {error && <p className="errorText" style={{ margin: '0 17px 16px' }}>{error}</p>}
-      <div className="dataPanel">
-        <div className="panelTools">
-          <div className="searchBox">
-            <Search size={16} />
-            <input placeholder="Search by name or email..." value={q} onChange={(e) => setQ(e.target.value)} />
+      <DataPanel
+        search="Search by name or email..."
+        q={q}
+        onSearchChange={setQ}
+        onFilterClick={() => setShowFilters((open) => !open)}
+        filtersActive={showFilters || Boolean(statusFilter)}
+      >
+        {showFilters && (
+          <div className="filterBar">
+            <label>Status
+              <select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}>
+                <option value="">All statuses</option>
+                <option value="active">Active</option>
+                <option value="warned">Warned</option>
+                <option value="suspended">Suspended</option>
+              </select>
+            </label>
+            <button className="softButton" type="button" onClick={() => setStatusFilter('')}>Clear</button>
           </div>
-        </div>
+        )}
         {filtered.length === 0
           ? <EmptyState title={`No ${role}s yet`} text={`Real ${role} accounts will appear here.`} />
           : <table>
@@ -259,7 +302,7 @@ function UsersPage({ role, title, subtitle }) {
                 ))}
               </tbody>
             </table>}
-      </div>
+      </DataPanel>
     </>
   );
 }
@@ -268,23 +311,56 @@ function ProductsPage() {
   const [products, setProducts] = useState([]);
   const [error, setError] = useState('');
   const [q, setQ] = useState('');
+  const [showFilters, setShowFilters] = useState(false);
+  const [statusFilter, setStatusFilter] = useState('');
+  const [categoryFilter, setCategoryFilter] = useState('');
 
   useEffect(() => {
     api('/admin/products').then((data) => setProducts(data.products || [])).catch((err) => setError(err.message));
   }, []);
 
-  const filteredProducts = products.filter((product) =>
-    !q ||
-    product.name.toLowerCase().includes(q.toLowerCase()) ||
-    product.category.toLowerCase().includes(q.toLowerCase()) ||
-    (product.sellerProfile?.shopName || '').toLowerCase().includes(q.toLowerCase())
-  );
+  const productCategories = [...new Set(products.map((product) => product.category).filter(Boolean))];
+  const filteredProducts = products.filter((product) => {
+    const matchesSearch = !q ||
+      product.name.toLowerCase().includes(q.toLowerCase()) ||
+      product.category.toLowerCase().includes(q.toLowerCase()) ||
+      (product.sellerProfile?.shopName || '').toLowerCase().includes(q.toLowerCase());
+    const matchesStatus = !statusFilter || product.status === statusFilter;
+    const matchesCategory = !categoryFilter || product.category === categoryFilter;
+    return matchesSearch && matchesStatus && matchesCategory;
+  });
 
   return (
     <>
       <PageTitle title="Product Moderation" subtitle="Real products from the database." />
       {error && <p className="errorText">{error}</p>}
-      <DataPanel search="Search products by name or seller..." q={q} onSearchChange={setQ}>
+      <DataPanel
+        search="Search products by name or seller..."
+        q={q}
+        onSearchChange={setQ}
+        onFilterClick={() => setShowFilters((open) => !open)}
+        filtersActive={showFilters || Boolean(statusFilter || categoryFilter)}
+      >
+        {showFilters && (
+          <div className="filterBar">
+            <label>Status
+              <select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}>
+                <option value="">All statuses</option>
+                <option value="active">Active</option>
+                <option value="draft">Draft</option>
+                <option value="inactive">Inactive</option>
+                <option value="blocked">Blocked</option>
+              </select>
+            </label>
+            <label>Category
+              <select value={categoryFilter} onChange={(event) => setCategoryFilter(event.target.value)}>
+                <option value="">All categories</option>
+                {productCategories.map((category) => <option key={category} value={category}>{category}</option>)}
+              </select>
+            </label>
+            <button className="softButton" type="button" onClick={() => { setStatusFilter(''); setCategoryFilter(''); }}>Clear</button>
+          </div>
+        )}
         {filteredProducts.length === 0 ? <EmptyState title="No matching products" text={products.length ? 'Try another product name, seller, or category.' : 'Seller products will appear here after they are created.'} /> : <table><thead><tr><th>Product</th><th>Seller</th><th>Category</th><th>Stock</th><th>Status</th></tr></thead><tbody>{filteredProducts.map((product) => <tr key={product._id}><td><b>{product.name}</b></td><td>{product.sellerProfile?.shopName || 'Seller'}</td><td>{product.category}</td><td>{product.stock}</td><td><span className={product.status === 'active' ? 'pill green' : 'pill red'}>{product.status}</span></td></tr>)}</tbody></table>}
       </DataPanel>
     </>
@@ -295,24 +371,46 @@ function OrdersPage() {
   const [orders, setOrders] = useState([]);
   const [error, setError] = useState('');
   const [q, setQ] = useState('');
+  const [showFilters, setShowFilters] = useState(false);
+  const [statusFilter, setStatusFilter] = useState('');
 
   useEffect(() => {
     api('/admin/orders').then((data) => setOrders(data.orders || [])).catch((err) => setError(err.message));
   }, []);
 
-  const filteredOrders = orders.filter((order) =>
-    !q ||
-    order._id.toLowerCase().includes(q.toLowerCase()) ||
-    (order.customer?.name || '').toLowerCase().includes(q.toLowerCase()) ||
-    order.status.toLowerCase().includes(q.toLowerCase()) ||
-    String(order.totalAmount).includes(q)
-  );
+  const orderStatuses = [...new Set(orders.map((order) => order.status).filter(Boolean))];
+  const filteredOrders = orders.filter((order) => {
+    const matchesSearch = !q ||
+      order._id.toLowerCase().includes(q.toLowerCase()) ||
+      (order.customer?.name || '').toLowerCase().includes(q.toLowerCase()) ||
+      order.status.toLowerCase().includes(q.toLowerCase()) ||
+      String(order.totalAmount).includes(q);
+    const matchesStatus = !statusFilter || order.status === statusFilter;
+    return matchesSearch && matchesStatus;
+  });
 
   return (
     <>
       <PageTitle title="Orders" subtitle="Real orders from customer checkout." />
       {error && <p className="errorText">{error}</p>}
-      <DataPanel search="Search orders..." q={q} onSearchChange={setQ}>
+      <DataPanel
+        search="Search orders..."
+        q={q}
+        onSearchChange={setQ}
+        onFilterClick={() => setShowFilters((open) => !open)}
+        filtersActive={showFilters || Boolean(statusFilter)}
+      >
+        {showFilters && (
+          <div className="filterBar">
+            <label>Status
+              <select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}>
+                <option value="">All statuses</option>
+                {orderStatuses.map((status) => <option key={status} value={status}>{status}</option>)}
+              </select>
+            </label>
+            <button className="softButton" type="button" onClick={() => setStatusFilter('')}>Clear</button>
+          </div>
+        )}
         {filteredOrders.length === 0 ? <EmptyState title="No matching orders" text={orders.length ? 'Try another order ID, customer, status, or amount.' : 'Orders will appear here after customers check out.'} /> : <table><thead><tr><th>Order</th><th>Customer</th><th>Amount</th><th>Status</th><th>Date</th></tr></thead><tbody>{filteredOrders.map((order) => <tr key={order._id}><td>{order._id.slice(-8)}</td><td>{order.customer?.name || 'Customer'}</td><td>${Number(order.totalAmount).toFixed(2)}</td><td><span className="pill yellow">{order.status}</span></td><td>{new Date(order.createdAt).toLocaleDateString()}</td></tr>)}</tbody></table>}
       </DataPanel>
     </>
