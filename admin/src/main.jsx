@@ -152,8 +152,24 @@ function Metric({ icon, label, value }) {
   return <div className="metricCard">{icon && <span className="metricIcon">{icon}</span>}<h2>{value}</h2><p>{label}</p></div>;
 }
 
-function DataPanel({ search, children }) {
-  return <div className="dataPanel"><div className="panelTools"><div className="searchBox"><Search size={16} /><span>{search}</span></div><button><Filter size={16} /> Filters</button></div>{children}</div>;
+function DataPanel({ search, children, q = '', onSearchChange = () => {} }) {
+  return (
+    <div className="dataPanel">
+      <div className="panelTools">
+        <div className="searchBox" style={{ background: '#fff', border: '1px solid var(--line)', borderRadius: 999, padding: '0 13px', flex: 1, maxWidth: 360 }}>
+          <Search size={16} />
+          <input
+            style={{ background: 'transparent', border: 0, outline: 0, fontSize: 14, width: '100%', minHeight: 36 }}
+            placeholder={search}
+            value={q}
+            onChange={(event) => onSearchChange(event.target.value)}
+          />
+        </div>
+        <button><Filter size={16} /> Filters</button>
+      </div>
+      {children}
+    </div>
+  );
 }
 
 function EmptyState({ title, text }) {
@@ -251,17 +267,25 @@ function UsersPage({ role, title, subtitle }) {
 function ProductsPage() {
   const [products, setProducts] = useState([]);
   const [error, setError] = useState('');
+  const [q, setQ] = useState('');
 
   useEffect(() => {
     api('/admin/products').then((data) => setProducts(data.products || [])).catch((err) => setError(err.message));
   }, []);
 
+  const filteredProducts = products.filter((product) =>
+    !q ||
+    product.name.toLowerCase().includes(q.toLowerCase()) ||
+    product.category.toLowerCase().includes(q.toLowerCase()) ||
+    (product.sellerProfile?.shopName || '').toLowerCase().includes(q.toLowerCase())
+  );
+
   return (
     <>
       <PageTitle title="Product Moderation" subtitle="Real products from the database." />
       {error && <p className="errorText">{error}</p>}
-      <DataPanel search="Search products by name or seller...">
-        {products.length === 0 ? <EmptyState title="No products yet" text="Seller products will appear here after they are created." /> : <table><thead><tr><th>Product</th><th>Seller</th><th>Category</th><th>Stock</th><th>Status</th></tr></thead><tbody>{products.map((product) => <tr key={product._id}><td><b>{product.name}</b></td><td>{product.sellerProfile?.shopName || 'Seller'}</td><td>{product.category}</td><td>{product.stock}</td><td><span className={product.status === 'active' ? 'pill green' : 'pill red'}>{product.status}</span></td></tr>)}</tbody></table>}
+      <DataPanel search="Search products by name or seller..." q={q} onSearchChange={setQ}>
+        {filteredProducts.length === 0 ? <EmptyState title="No matching products" text={products.length ? 'Try another product name, seller, or category.' : 'Seller products will appear here after they are created.'} /> : <table><thead><tr><th>Product</th><th>Seller</th><th>Category</th><th>Stock</th><th>Status</th></tr></thead><tbody>{filteredProducts.map((product) => <tr key={product._id}><td><b>{product.name}</b></td><td>{product.sellerProfile?.shopName || 'Seller'}</td><td>{product.category}</td><td>{product.stock}</td><td><span className={product.status === 'active' ? 'pill green' : 'pill red'}>{product.status}</span></td></tr>)}</tbody></table>}
       </DataPanel>
     </>
   );
@@ -270,17 +294,26 @@ function ProductsPage() {
 function OrdersPage() {
   const [orders, setOrders] = useState([]);
   const [error, setError] = useState('');
+  const [q, setQ] = useState('');
 
   useEffect(() => {
     api('/admin/orders').then((data) => setOrders(data.orders || [])).catch((err) => setError(err.message));
   }, []);
 
+  const filteredOrders = orders.filter((order) =>
+    !q ||
+    order._id.toLowerCase().includes(q.toLowerCase()) ||
+    (order.customer?.name || '').toLowerCase().includes(q.toLowerCase()) ||
+    order.status.toLowerCase().includes(q.toLowerCase()) ||
+    String(order.totalAmount).includes(q)
+  );
+
   return (
     <>
       <PageTitle title="Orders" subtitle="Real orders from customer checkout." />
       {error && <p className="errorText">{error}</p>}
-      <DataPanel search="Search orders...">
-        {orders.length === 0 ? <EmptyState title="No orders yet" text="Orders will appear here after customers check out." /> : <table><thead><tr><th>Order</th><th>Customer</th><th>Amount</th><th>Status</th><th>Date</th></tr></thead><tbody>{orders.map((order) => <tr key={order._id}><td>{order._id.slice(-8)}</td><td>{order.customer?.name || 'Customer'}</td><td>${Number(order.totalAmount).toFixed(2)}</td><td><span className="pill yellow">{order.status}</span></td><td>{new Date(order.createdAt).toLocaleDateString()}</td></tr>)}</tbody></table>}
+      <DataPanel search="Search orders..." q={q} onSearchChange={setQ}>
+        {filteredOrders.length === 0 ? <EmptyState title="No matching orders" text={orders.length ? 'Try another order ID, customer, status, or amount.' : 'Orders will appear here after customers check out.'} /> : <table><thead><tr><th>Order</th><th>Customer</th><th>Amount</th><th>Status</th><th>Date</th></tr></thead><tbody>{filteredOrders.map((order) => <tr key={order._id}><td>{order._id.slice(-8)}</td><td>{order.customer?.name || 'Customer'}</td><td>${Number(order.totalAmount).toFixed(2)}</td><td><span className="pill yellow">{order.status}</span></td><td>{new Date(order.createdAt).toLocaleDateString()}</td></tr>)}</tbody></table>}
       </DataPanel>
     </>
   );

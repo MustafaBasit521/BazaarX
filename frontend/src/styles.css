@@ -101,6 +101,14 @@ img { max-width: 100%; display: block; }
 .productCard p, .cartItem p { color: var(--muted); font-size: 13px; margin: 0; }
 .priceRow { align-items: center; display: flex; justify-content: space-between; padding: 16px 0 0 !important; }
 .priceRow button { align-items: center; background: #e7fff4; border: 0; border-radius: 999px; color: var(--green); display: flex; font-weight: 800; gap: 5px; min-height: 32px; padding: 0 12px; }
+.priceRow button:disabled, .primaryButton:disabled { cursor: not-allowed; opacity: 0.55; }
+.stockText { color: var(--green); font-size: 13px !important; font-weight: 800; margin-top: 8px !important; }
+.stockText.danger { color: var(--red); }
+.productDetail { align-items: start; background: #fff; border: 1px solid var(--line); border-radius: 18px; box-shadow: 0 2px 8px rgba(11, 28, 58, 0.06); display: grid; gap: 28px; grid-template-columns: minmax(260px, 1fr) minmax(280px, 1fr); padding: 22px; }
+.productDetail img { border-radius: 14px; height: min(520px, 60vh); object-fit: cover; width: 100%; }
+.productDetail h1 { font-size: clamp(32px, 5vw, 54px); margin: 16px 0 8px; }
+.productDetail section { display: grid; gap: 14px; }
+.detailPrice { color: var(--green); display: block; font-size: 32px; }
 
 .cartPanel { padding: 20px; }
 .cartItem { align-items: center; border-bottom: 1px solid #edf1f6; display: grid; gap: 14px; grid-template-columns: 84px 1fr auto auto; padding: 18px 0; }
@@ -156,6 +164,10 @@ img { max-width: 100%; display: block; }
 .formCard h2 { border-bottom: 1px solid #edf1f6; font-size: 20px; margin: 0; padding-bottom: 14px; }
 .formCard input, .formCard select { padding: 0 14px; }
 .formCard textarea, textarea { min-height: 150px; padding: 14px; resize: vertical; }
+.fieldLabel { color: #15243f; font-size: 14px; font-weight: 700; margin: 0 0 7px; }
+.uploadPicker { align-items: center; background: #f9fbfe; border: 1px dashed #9fb4d0; border-radius: 13px; color: #304866; cursor: pointer; display: flex; gap: 10px; min-height: 52px; padding: 0 14px; }
+.uploadPicker input { display: none; }
+.uploadPicker span { font-weight: 800; }
 .twoCols { display: grid; gap: 14px; grid-template-columns: 1fr 1fr; }
 .sectionHead { align-items: center; display: flex; justify-content: space-between; }
 .sectionHead h2 { border: 0; padding: 0; }
@@ -200,6 +212,7 @@ img { max-width: 100%; display: block; }
   .sideRail { display: none; }
   .pageTitle { display: grid; }
   .twoCols { grid-template-columns: 1fr; }
+  .productDetail { grid-template-columns: 1fr; }
   .metricGrid { grid-template-columns: 1fr; }
   .authPage { padding: 24px 18px; }
 }

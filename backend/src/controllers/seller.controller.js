@@ -1,4 +1,5 @@
 import { SellerProfile } from '../models/SellerProfile.js';
+import { SubscriptionPlan } from '../models/SubscriptionPlan.js';
 import { User } from '../models/User.js';
 import { ApiError } from '../utils/apiError.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
@@ -29,4 +30,9 @@ export const updateSellerProfile = asyncHandler(async (req, res) => {
   }
 
   res.json({ message: 'Profile updated', profile });
+});
+
+export const listSellerPlans = asyncHandler(async (req, res) => {
+  const plans = await SubscriptionPlan.find({ isActive: true }).sort('priceMonthly');
+  res.json({ plans });
 });

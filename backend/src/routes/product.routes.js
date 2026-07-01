@@ -2,6 +2,7 @@ import { Router } from 'express';
 import {
   createProduct,
   deleteProduct,
+  getMyProduct,
   listMyProducts,
   updateProduct
 } from '../controllers/product.controller.js';
@@ -18,6 +19,7 @@ const router = Router();
 router.use(requireAuth, requireRoles('seller'));
 
 router.get('/', listMyProducts);
+router.get('/:id', validate(productIdSchema), getMyProduct);
 router.post('/', validate(createProductSchema), createProduct);
 router.put('/:id', validate(updateProductSchema), updateProduct);
 router.delete('/:id', validate(productIdSchema), deleteProduct);

@@ -12,16 +12,22 @@ import orderRoutes from './routes/order.routes.js';
 import adminRoutes from './routes/admin.routes.js';
 import aiRoutes from './routes/ai.routes.js';
 import sellerRoutes from './routes/seller.routes.js';
+import uploadRoutes from './routes/upload.routes.js';
 
 export const app = express();
 
 const allowedOrigins = [env.clientUrl, env.adminClientUrl].filter(Boolean);
+const isAllowedDevOrigin = (origin) => {
+  if (env.nodeEnv === 'production') return false;
+
+  return /^http:\/\/(localhost|127\.0\.0\.1|192\.168\.\d+\.\d+):(?:5173|5174)$/.test(origin);
+};
 
 app.use(helmet());
 app.use(
   cors({
     origin(origin, callback) {
-      if (!origin || allowedOrigins.includes(origin)) {
+      if (!origin || allowedOrigins.includes(origin) || isAllowedDevOrigin(origin)) {
         return callback(null, true);
       }
 
@@ -52,6 +58,7 @@ app.use('/api/orders', orderRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/ai', aiRoutes);
 app.use('/api/seller', sellerRoutes);
+app.use('/api/uploads', uploadRoutes);
 
 app.use(notFound);
 app.use(errorHandler);

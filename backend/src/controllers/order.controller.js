@@ -46,7 +46,9 @@ export const listMyOrders = asyncHandler(async (req, res) => {
       ? { 'items.seller': req.user._id }
       : { customer: req.user._id };
 
-  const orders = await Order.find(filter).sort('-createdAt');
+  const orders = await Order.find(filter)
+    .populate('customer', 'name email')
+    .sort('-createdAt');
   res.json({ orders });
 });
 

@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { BrowserRouter, Link, Navigate, Route, Routes, useNavigate } from 'react-router-dom';
+import { BrowserRouter, Link, Navigate, Route, Routes, useNavigate, useParams } from 'react-router-dom';
 import {
   BadgeDollarSign,
   Bell,
@@ -48,6 +48,10 @@ const api = async (path, options = {}) => {
   const data = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(data.message || 'Request failed');
   return data;
+};
+
+const handleImageError = (event) => {
+  event.currentTarget.src = placeholderImage;
 };
 
 function useAuth() {
@@ -237,6 +241,7 @@ function Register({ auth }) {
 
 function Marketplace({ cart, addToCart }) {
   const [products, setProducts] = useState([]);
+  const cartCount = cart.reduce((sum, item) => sum + item.quantity, 0);
   const [message, setMessage] = useState('');
   const [filters, setFilters] = useState({
     q: '',
@@ -274,7 +279,7 @@ function Marketplace({ cart, addToCart }) {
   return (
     <div className="marketPage">
       <StoreNav
-        cartCount={cart.length}
+        cartCount={cartCount}
         searchValue={filters.q}
         onSearchChange={(q) => setFilters((current) => ({ ...current, q }))}
         onSearchSubmit={(event) => event.preventDefault()}
@@ -312,32 +317,80 @@ function Marketplace({ cart, addToCart }) {
 }
 
 function ProductCard({ product, addToCart }) {
+  const outOfStock = product.stock < 1;
+
   return (
     <article className="productCard">
-      <img alt={product.name} src={product.images?.[0] || placeholderImage} />
+      <Link to={`/marketplace/products/${product._id}`}>
+        <img alt={product.name} src={product.images?.[0] || placeholderImage} onError={handleImageError} />
+      </Link>
       <div>
-        <h3>{product.name}</h3>
+        <Link to={`/marketplace/products/${product._id}`}><h3>{product.name}</h3></Link>
         <p>Sold by: {product.sellerProfile?.shopName || 'Seller'}</p>
-        <div className="priceRow"><strong>${Number(product.price).toFixed(2)}</strong><button onClick={() => addToCart(product)}><Plus size={16} /> Add</button></div>
+        <p className={outOfStock ? 'stockText danger' : 'stockText'}>{outOfStock ? 'Out of stock' : `${product.stock} in stock`}</p>
+        <div className="priceRow"><strong>${Number(product.price).toFixed(2)}</strong><button disabled={outOfStock} onClick={() => addToCart(product)}><Plus size={16} /> {outOfStock ? 'Sold Out' : 'Add'}</button></div>
       </div>
     </article>
   );
 }
 
-function CartPage({ cart, updateQty, removeFromCart }) {
+function ProductDetail({ addToCart, cartCount }) {
+  const { id } = useParams();
+  const [product, setProduct] = useState(null);
+  const [message, setMessage] = useState('');
+
+  useEffect(() => {
+    api(`/marketplace/products/${id}`)
+      .then((data) => {
+        setProduct(data.product);
+        setMessage('');
+      })
+      .catch(() => setMessage('Product is not available right now.'));
+  }, [id]);
+
+  if (message) return <div className="marketPage"><StoreNav cartCount={cartCount} /><main className="pageSection"><EmptyState title="Product not found" text={message} /></main></div>;
+  if (!product) return <div className="marketPage"><StoreNav cartCount={cartCount} /><main className="pageSection"><p className="mutedText">Loading product...</p></main></div>;
+
+  const outOfStock = product.stock < 1;
+
+  return (
+    <div className="marketPage">
+      <StoreNav cartCount={cartCount} />
+      <main className="pageSection">
+        <Link className="linkButton" to="/marketplace"><ChevronLeft size={16} /> Back to Marketplace</Link>
+        <div className="productDetail">
+          <img alt={product.name} src={product.images?.[0] || placeholderImage} onError={handleImageError} />
+          <section>
+            <span className="pill green">{product.category}</span>
+            <h1>{product.name}</h1>
+            <p className="mutedText">Sold by: {product.sellerProfile?.shopName || 'Seller'}</p>
+            <p className={outOfStock ? 'stockText danger' : 'stockText'}>{outOfStock ? 'Out of stock' : `${product.stock} in stock`}</p>
+            <strong className="detailPrice">${Number(product.price).toFixed(2)}</strong>
+            <p>{product.description || 'No description added yet.'}</p>
+            <button className="primaryButton" disabled={outOfStock} onClick={() => addToCart(product)}>
+              <ShoppingCart size={17} /> {outOfStock ? 'Out of Stock' : 'Add to Cart'}
+            </button>
+          </section>
+        </div>
+      </main>
+    </div>
+  );
+}
+
+function CartPage({ cart, cartCount, updateQty, removeFromCart }) {
   const subtotal = cart.reduce((sum, item) => sum + item.price * item.quantity, 0);
   const shipping = cart.length ? 5 : 0;
 
   return (
     <div className="marketPage">
-      <StoreNav cartCount={cart.length} />
+      <StoreNav cartCount={cartCount} />
       <main className="pageSection">
         <h1>Shopping Cart</h1>
         <div className="cartPanel">
           {cart.length === 0 && <p>Your cart is empty.</p>}
           {cart.map((item) => (
             <div className="cartItem" key={item._id}>
-              <img alt={item.name} src={item.images?.[0] || placeholderImage} />
+              <img alt={item.name} src={item.images?.[0] || placeholderImage} onError={handleImageError} />
               <div><h3>{item.name}</h3><p>Sold by: {item.sellerProfile?.shopName || 'Seller'}</p><div className="qty"><button onClick={() => updateQty(item._id, -1)}>-</button><span>{item.quantity}</span><button onClick={() => updateQty(item._id, 1)}>+</button></div></div>
               <strong>${(item.price * item.quantity).toFixed(2)}</strong>
               <button className="dangerIcon" onClick={() => removeFromCart(item._id)}><Trash2 size={16} /></button>
@@ -386,7 +439,7 @@ function Checkout({ cart }) {
 
   return (
     <div className="marketPage">
-      <StoreNav cartCount={cart.length} />
+      <StoreNav cartCount={cart.reduce((sum, item) => sum + item.quantity, 0)} />
       <main className="pageSection">
         <h1>Checkout</h1>
         <form className="formCard" onSubmit={placeOrder}>
@@ -411,10 +464,30 @@ function SellerDashboard() {
 
   const revenue = orders.reduce((sum, order) => sum + Number(order.totalAmount || 0), 0);
   const pending = orders.filter((order) => order.status === 'pending').length;
+  const downloadReport = () => {
+    const lines = [
+      'BazaarX Seller Report',
+      `Generated At,${new Date().toLocaleString()}`,
+      `Total Revenue,${revenue.toFixed(2)}`,
+      `Total Orders,${orders.length}`,
+      `Active Products,${products.filter((p) => p.status === 'active').length}`,
+      `Pending Orders,${pending}`,
+      '',
+      'Product,Category,Price,Stock,Status',
+      ...products.map((p) => `"${p.name}","${p.category}",${p.price},${p.stock},"${p.status}"`)
+    ];
+    const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `bazaarx-seller-report-${Date.now()}.csv`;
+    link.click();
+    URL.revokeObjectURL(url);
+  };
 
   return (
     <AppShell>
-      <PageTitle title="Dashboard" subtitle="Live store performance from your backend data." action="Download Report" />
+      <div className="pageTitle"><div><h1>Dashboard</h1><p>Live store performance from your backend data.</p></div><button className="darkButton small" onClick={downloadReport}>Download Report</button></div>
       <div className="metricGrid">
         <Metric icon={<BadgeDollarSign />} label="Total Revenue" value={`$${revenue.toFixed(2)}`} />
         <Metric icon={<ShoppingCart />} label="Total Orders" value={orders.length} />
@@ -427,12 +500,19 @@ function SellerDashboard() {
 
 function SellerProducts() {
   const [products, setProducts] = useState([]);
+  const [q, setQ] = useState('');
   useEffect(() => { api('/products').then((data) => setProducts(data.products || [])).catch(() => {}); }, []);
+  const filteredProducts = products.filter((product) =>
+    !q ||
+    product.name.toLowerCase().includes(q.toLowerCase()) ||
+    product.category.toLowerCase().includes(q.toLowerCase()) ||
+    String(product.price).includes(q)
+  );
   return (
     <AppShell>
       <PageTitle title="Products" subtitle="Manage your store inventory and details." actionLink="/seller/products/new" action="Add Product" />
-      <DataPanel search="Search products...">
-        {products.length === 0 ? <EmptyState title="No products yet" text="Add your first product to see it here." /> : <table><thead><tr><th>Product</th><th>Category</th><th>Price</th><th>Inventory</th><th>Status</th></tr></thead><tbody>{products.map((product) => <tr key={product._id}><td><div className="tableProduct"><img alt="" src={product.images?.[0] || placeholderImage} /><b>{product.name}</b></div></td><td>{product.category}</td><td>${Number(product.price).toFixed(2)}</td><td>{product.stock} in stock</td><td><span className={product.stock < 1 ? 'pill red' : product.stock < 5 ? 'pill yellow' : 'pill green'}>{product.stock < 1 ? 'Out of Stock' : product.stock < 5 ? 'Low Stock' : 'Active'}</span></td></tr>)}</tbody></table>}
+      <DataPanel search="Search products..." q={q} onSearchChange={setQ}>
+        {filteredProducts.length === 0 ? <EmptyState title="No matching products" text={products.length ? 'Try another product name or category.' : 'Add your first product to see it here.'} /> : <table><thead><tr><th>Product</th><th>Category</th><th>Price</th><th>Inventory</th><th>Status</th><th>Action</th></tr></thead><tbody>{filteredProducts.map((product) => <tr key={product._id}><td><div className="tableProduct"><img alt="" src={product.images?.[0] || placeholderImage} onError={handleImageError} /><b>{product.name}</b></div></td><td>{product.category}</td><td>${Number(product.price).toFixed(2)}</td><td>{product.stock} in stock</td><td><span className={product.stock < 1 ? 'pill red' : product.stock < 5 ? 'pill yellow' : 'pill green'}>{product.status === 'inactive' ? 'Inactive' : product.stock < 1 ? 'Out of Stock' : product.stock < 5 ? 'Low Stock' : 'Active'}</span></td><td><Link className="softButton" to={`/seller/products/${product._id}/edit`}>Edit</Link></td></tr>)}</tbody></table>}
       </DataPanel>
     </AppShell>
   );
@@ -440,14 +520,27 @@ function SellerProducts() {
 
 function AddProduct() {
   const navigate = useNavigate();
-  const [form, setForm] = useState({ name: '', price: '', stock: '', category: 'Fashion', description: '' });
+  const [form, setForm] = useState({ name: '', price: '', stock: '', category: 'Fashion', description: '', imageUrl: '' });
   const [message, setMessage] = useState('');
+  const [uploading, setUploading] = useState(false);
 
   const submit = async (event) => {
     event.preventDefault();
     setMessage('');
     try {
-      await api('/products', { method: 'POST', body: JSON.stringify({ ...form, price: Number(form.price), stock: Number(form.stock), images: [], status: 'active' }) });
+      const images = form.imageUrl.trim() ? [form.imageUrl.trim()] : [];
+      await api('/products', {
+        method: 'POST',
+        body: JSON.stringify({
+          name: form.name,
+          description: form.description,
+          category: form.category,
+          price: Number(form.price),
+          stock: Number(form.stock),
+          images,
+          status: 'active'
+        })
+      });
       navigate('/seller/products');
     } catch (err) {
       setMessage(err.message);
@@ -463,13 +556,107 @@ function AddProduct() {
     }
   };
 
+  const uploadImage = async (event) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    setUploading(true);
+    setMessage('');
+    try {
+      const body = new FormData();
+      body.append('image', file);
+      const token = localStorage.getItem('bazaarx_token');
+      const response = await fetch(`${API_URL}/uploads/image`, {
+        method: 'POST',
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+        body
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.message || 'Image upload failed');
+      setForm((current) => ({ ...current, imageUrl: data.url }));
+    } catch (err) {
+      setMessage(err.message);
+    } finally {
+      setUploading(false);
+    }
+  };
+
   return (
     <AppShell>
       <Link className="backLink" to="/seller/products"><ChevronLeft size={18} /></Link>
       <PageTitle title="Add New Product" subtitle="Fill in the details to list your product." />
       <form className="formStack" onSubmit={submit}>
-        <div className="formCard"><h2>Basic Information</h2><label>Product Name<input placeholder="Product name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></label><div className="twoCols"><label>Price ($)<input placeholder="0.00" value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} /></label><label>Stock Quantity<input placeholder="0" value={form.stock} onChange={(e) => setForm({ ...form, stock: e.target.value })} /></label></div><label>Category<select value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })}><option>Fashion</option><option>Beauty</option><option>Jewelry</option><option>Home</option></select></label></div>
+        <div className="formCard"><h2>Basic Information</h2><label>Product Name<input placeholder="Product name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></label><div className="twoCols"><label>Price ($)<input placeholder="0.00" value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} /></label><label>Stock Quantity<input placeholder="0" value={form.stock} onChange={(e) => setForm({ ...form, stock: e.target.value })} /></label></div><label>Category<select value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })}><option>Fashion</option><option>Beauty</option><option>Jewelry</option><option>Home</option></select></label><label>Product Image URL<input placeholder="https://example.com/product.jpg" value={form.imageUrl} onChange={(e) => setForm({ ...form, imageUrl: e.target.value })} /></label><div><p className="fieldLabel">Upload Image</p><label className="uploadPicker"><Camera size={18} /><span>{uploading ? 'Uploading...' : form.imageUrl ? 'Image ready' : 'Upload product image'}</span><input type="file" accept="image/*" onChange={uploadImage} /></label></div>{uploading && <p className="notice">Uploading image…</p>}</div>
         <div className="formCard"><div className="sectionHead"><h2>Description</h2><button type="button" className="softButton" onClick={writeWithAi}><Sparkles size={16} /> Auto-write with AI</button></div><textarea placeholder="Write a compelling description..." value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />{message && <p className="errorText">{message}</p>}<button className="primaryButton" type="submit">Save Product</button></div>
+      </form>
+    </AppShell>
+  );
+}
+
+function EditProduct() {
+  const { id } = useParams();
+  const navigate = useNavigate();
+  const [form, setForm] = useState({ name: '', price: '', stock: '', category: 'Fashion', description: '', imageUrl: '', status: 'active' });
+  const [message, setMessage] = useState('');
+
+  useEffect(() => {
+    api(`/products/${id}`).then((data) => {
+      const product = data.product;
+      setForm({
+        name: product.name || '',
+        price: String(product.price ?? ''),
+        stock: String(product.stock ?? ''),
+        category: product.category || 'Fashion',
+        description: product.description || '',
+        imageUrl: product.images?.[0] || '',
+        status: product.status || 'active'
+      });
+    }).catch((err) => setMessage(err.message));
+  }, [id]);
+
+  const submit = async (event) => {
+    event.preventDefault();
+    setMessage('');
+    try {
+      await api(`/products/${id}`, {
+        method: 'PUT',
+        body: JSON.stringify({
+          name: form.name,
+          description: form.description,
+          category: form.category,
+          price: Number(form.price),
+          stock: Number(form.stock),
+          images: form.imageUrl.trim() ? [form.imageUrl.trim()] : [],
+          status: form.status
+        })
+      });
+      navigate('/seller/products');
+    } catch (err) {
+      setMessage(err.message);
+    }
+  };
+
+  return (
+    <AppShell>
+      <Link className="backLink" to="/seller/products"><ChevronLeft size={18} /></Link>
+      <PageTitle title="Edit Product" subtitle="Update stock, status, pricing, and product details." />
+      <form className="formStack" onSubmit={submit}>
+        <div className="formCard">
+          <h2>Product Details</h2>
+          <label>Product Name<input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></label>
+          <div className="twoCols">
+            <label>Price ($)<input value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} /></label>
+            <label>Stock Quantity<input value={form.stock} onChange={(e) => setForm({ ...form, stock: e.target.value })} /></label>
+          </div>
+          <div className="twoCols">
+            <label>Category<select value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })}><option>Fashion</option><option>Beauty</option><option>Jewelry</option><option>Home</option></select></label>
+            <label>Status<select value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value })}><option value="active">Active</option><option value="inactive">Inactive</option><option value="draft">Draft</option></select></label>
+          </div>
+          <label>Product Image URL<input value={form.imageUrl} onChange={(e) => setForm({ ...form, imageUrl: e.target.value })} /></label>
+          <label>Description<textarea value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} /></label>
+          {message && <p className="errorText">{message}</p>}
+          <button className="primaryButton" type="submit">Save Changes</button>
+        </div>
       </form>
     </AppShell>
   );
@@ -477,12 +664,21 @@ function AddProduct() {
 
 function SellerOrders() {
   const [orders, setOrders] = useState([]);
+  const [q, setQ] = useState('');
   useEffect(() => { api('/orders').then((data) => setOrders(data.orders || [])).catch(() => {}); }, []);
-  return <AppShell><PageTitle title="Orders" subtitle="Track and manage your customer orders." /><DataPanel search="Search orders...">{orders.length === 0 ? <EmptyState title="No orders yet" text="Customer orders will appear here after checkout." /> : <table><thead><tr><th>Order ID</th><th>Date</th><th>Amount</th><th>Status</th></tr></thead><tbody>{orders.map((order) => <tr key={order._id}><td>{order._id.slice(-8)}</td><td>{new Date(order.createdAt).toLocaleDateString()}</td><td>${Number(order.totalAmount).toFixed(2)}</td><td><span className="pill yellow">{order.status}</span></td></tr>)}</tbody></table>}</DataPanel></AppShell>;
+  const filteredOrders = orders.filter((order) =>
+    !q ||
+    order._id.toLowerCase().includes(q.toLowerCase()) ||
+    (order.customer?.name || '').toLowerCase().includes(q.toLowerCase()) ||
+    order.status.toLowerCase().includes(q.toLowerCase()) ||
+    String(order.totalAmount).includes(q)
+  );
+  return <AppShell><PageTitle title="Orders" subtitle="Track and manage your customer orders." /><DataPanel search="Search orders..." q={q} onSearchChange={setQ}>{filteredOrders.length === 0 ? <EmptyState title="No matching orders" text={orders.length ? 'Try another order ID, customer, status, or amount.' : 'Customer orders will appear here after checkout.'} /> : <table><thead><tr><th>Order ID</th><th>Customer</th><th>Date</th><th>Amount</th><th>Status</th></tr></thead><tbody>{filteredOrders.map((order) => <tr key={order._id}><td>{order._id.slice(-8)}</td><td>{order.customer?.name || 'Customer'}</td><td>{new Date(order.createdAt).toLocaleDateString()}</td><td>${Number(order.totalAmount).toFixed(2)}</td><td><span className="pill yellow">{order.status}</span></td></tr>)}</tbody></table>}</DataPanel></AppShell>;
 }
 
 function CustomersPage() {
   const [orders, setOrders] = useState([]);
+  const [q, setQ] = useState('');
   useEffect(() => { api('/orders').then((d) => setOrders(d.orders || [])).catch(() => {}); }, []);
   const customers = useMemo(() => {
     const map = new Map();
@@ -504,14 +700,20 @@ function CustomersPage() {
     });
     return [...map.values()];
   }, [orders]);
+  const filteredCustomers = customers.filter((customer) =>
+    !q ||
+    customer.name.toLowerCase().includes(q.toLowerCase()) ||
+    customer.email.toLowerCase().includes(q.toLowerCase()) ||
+    String(customer.orders).includes(q)
+  );
   return (
     <AppShell>
       <PageTitle title="Customers" subtitle="Unique buyers from your orders." />
-      <DataPanel search="Search customers...">
-        {customers.length === 0
-          ? <EmptyState title="No customers yet" text="Customers will appear here once orders are placed." />
+      <DataPanel search="Search customers..." q={q} onSearchChange={setQ}>
+        {filteredCustomers.length === 0
+          ? <EmptyState title="No matching customers" text={customers.length ? 'Try another customer name or email.' : 'Customers will appear here once orders are placed.'} />
           : <table><thead><tr><th>Name</th><th>Email</th><th>Orders</th><th>Total Spent</th></tr></thead>
-              <tbody>{customers.map((c) => <tr key={c.id}><td><b>{c.name}</b></td><td>{c.email}</td><td>{c.orders}</td><td>${c.spent.toFixed(2)}</td></tr>)}</tbody>
+              <tbody>{filteredCustomers.map((c) => <tr key={c.id}><td><b>{c.name}</b></td><td>{c.email}</td><td>{c.orders}</td><td>${c.spent.toFixed(2)}</td></tr>)}</tbody>
             </table>}
       </DataPanel>
     </AppShell>
@@ -536,6 +738,11 @@ function AiPage() {
   const [credits, setCredits] = useState(null);
   const [provider, setProvider] = useState('');
   const [message, setMessage] = useState('');
+  const [profile, setProfile] = useState(null);
+
+  useEffect(() => {
+    api('/seller/profile').then((data) => setProfile(data.profile)).catch(() => {});
+  }, []);
 
   const generate = async () => {
     if (!prompt.trim()) return setMessage('Please describe what you want to generate.');
@@ -559,6 +766,9 @@ function AiPage() {
   return (
     <AppShell>
       <PageTitle title="AI Assistant" subtitle="Generate content, reply to customers, and get insights instantly." />
+      {profile?.plan === 'free' && <EmptyState title="Upgrade required" text="AI Assistant is available for subscribed sellers only. Upgrade from Subscription & Billing to use AI tools." />}
+      {profile?.plan !== 'free' && (
+      <>
       <div className="formCard">
         <div className="tabs scroll">
           {AI_TYPES.map((t) => (
@@ -588,8 +798,16 @@ function AiPage() {
       <div className="formCard">
         <h2>Generated Result</h2>
         <p style={{ whiteSpace: 'pre-wrap', lineHeight: 1.7 }}>{output || 'Your generated content will appear here once you click Generate.'}</p>
-        {output && <button className="softButton" onClick={() => { navigator.clipboard.writeText(output); }}>Copy to clipboard</button>}
+        {output && <button className="softButton" onClick={() => {
+          if (navigator.clipboard?.writeText) {
+            navigator.clipboard.writeText(output);
+          } else {
+            setMessage('Copy is unavailable on this browser origin. You can select the text manually.');
+          }
+        }}>Copy to clipboard</button>}
       </div>
+      </>
+      )}
     </AppShell>
   );
 }
@@ -598,7 +816,7 @@ function SubscriptionPage() {
   const [plans, setPlans] = useState([]);
   const [profile, setProfile] = useState(null);
   useEffect(() => {
-    api('/admin/plans').then((d) => setPlans(d.plans || [])).catch(() => {});
+    api('/seller/plans').then((d) => setPlans(d.plans || [])).catch(() => {});
     api('/seller/profile').then((d) => setProfile(d.profile)).catch(() => {});
   }, []);
   return (
@@ -754,12 +972,7 @@ function Metric({ icon, label, value, badge, muted, warn }) {
   return <div className="metricCard">{icon && <span className="metricIcon">{icon}</span>}{badge && <b className={`metricBadge ${warn ? 'warn' : muted ? 'muted' : ''}`}>{badge}</b>}<h2>{value}</h2><p>{label}</p></div>;
 }
 
-function DataPanel({ search, children, rows = [], filterKeys = [] }) {
-  const [q, setQ] = useState('');
-  // If rows + filterKeys are provided, filter them; otherwise pass children as-is
-  const filtered = q && rows.length && filterKeys.length
-    ? rows.filter((r) => filterKeys.some((k) => String(r[k] || '').toLowerCase().includes(q.toLowerCase())))
-    : rows;
+function DataPanel({ search, children, q = '', onSearchChange = () => {} }) {
   return (
     <div className="dataPanel">
       <div className="panelTools">
@@ -769,7 +982,7 @@ function DataPanel({ search, children, rows = [], filterKeys = [] }) {
             style={{ background: 'transparent', border: 0, outline: 0, fontSize: 14, width: '100%', minHeight: 36 }}
             placeholder={search}
             value={q}
-            onChange={(e) => setQ(e.target.value)}
+            onChange={(e) => onSearchChange(e.target.value)}
           />
         </div>
       </div>
@@ -788,6 +1001,7 @@ function Protected({ auth, children, roles }) {
 function App() {
   const auth = useAuth();
   const [cart, setCart] = useState(() => JSON.parse(localStorage.getItem('bazaarx_cart') || '[]'));
+  const cartCount = cart.reduce((sum, item) => sum + item.quantity, 0);
 
   useEffect(() => {
     localStorage.setItem('bazaarx_cart', JSON.stringify(cart));
@@ -797,12 +1011,16 @@ function App() {
     addToCart(product) {
       setCart((items) => {
         const existing = items.find((item) => item._id === product._id);
-        if (existing) return items.map((item) => item._id === product._id ? { ...item, quantity: item.quantity + 1 } : item);
+        if (existing) {
+          return items.map((item) =>
+            item._id === product._id ? { ...item, quantity: Math.min(item.quantity + 1, product.stock || item.quantity + 1) } : item
+          );
+        }
         return [...items, { ...product, quantity: 1 }];
       });
     },
     updateQty(id, delta) {
-      setCart((items) => items.map((item) => item._id === id ? { ...item, quantity: Math.max(1, item.quantity + delta) } : item));
+      setCart((items) => items.map((item) => item._id === id ? { ...item, quantity: Math.max(1, Math.min(item.stock || item.quantity + delta, item.quantity + delta)) } : item));
     },
     removeFromCart(id) {
       setCart((items) => items.filter((item) => item._id !== id));
@@ -816,12 +1034,14 @@ function App() {
         <Route path="/login" element={<Login auth={auth} />} />
         <Route path="/register" element={<Register auth={auth} />} />
         <Route path="/marketplace" element={<Marketplace cart={cart} addToCart={cartApi.addToCart} />} />
-        <Route path="/cart" element={<CartPage cart={cart} updateQty={cartApi.updateQty} removeFromCart={cartApi.removeFromCart} />} />
+        <Route path="/marketplace/products/:id" element={<ProductDetail cartCount={cartCount} addToCart={cartApi.addToCart} />} />
+        <Route path="/cart" element={<CartPage cart={cart} cartCount={cartCount} updateQty={cartApi.updateQty} removeFromCart={cartApi.removeFromCart} />} />
         <Route path="/checkout" element={<Protected auth={auth} roles={['customer']}><Checkout cart={cart} /></Protected>} />
         <Route path="/account" element={<Protected auth={auth}><AccountPage auth={auth} /></Protected>} />
         <Route path="/seller" element={<Protected auth={auth} roles={['seller']}><SellerDashboard /></Protected>} />
         <Route path="/seller/products" element={<Protected auth={auth} roles={['seller']}><SellerProducts /></Protected>} />
         <Route path="/seller/products/new" element={<Protected auth={auth} roles={['seller']}><AddProduct /></Protected>} />
+        <Route path="/seller/products/:id/edit" element={<Protected auth={auth} roles={['seller']}><EditProduct /></Protected>} />
         <Route path="/seller/orders" element={<Protected auth={auth} roles={['seller']}><SellerOrders /></Protected>} />
         <Route path="/seller/customers" element={<Protected auth={auth} roles={['seller']}><CustomersPage /></Protected>} />
         <Route path="/seller/ai" element={<Protected auth={auth} roles={['seller']}><AiPage /></Protected>} />

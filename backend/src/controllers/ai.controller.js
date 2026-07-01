@@ -7,6 +7,9 @@ import { generateAiText, getAiProvider } from '../services/ai.service.js';
 export const generateText = asyncHandler(async (req, res) => {
   const sellerProfile = await SellerProfile.findOne({ user: req.user._id });
   if (!sellerProfile) throw new ApiError(404, 'Seller profile not found');
+  if (sellerProfile.plan === 'free') {
+    throw new ApiError(403, 'AI Assistant is available for subscribed sellers only. Please upgrade your plan.');
+  }
   if (sellerProfile.aiCredits < 1) throw new ApiError(402, 'AI credits exhausted. Please upgrade your plan.');
 
   const output = await generateAiText(req.body);

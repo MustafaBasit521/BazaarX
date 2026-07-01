@@ -24,6 +24,13 @@ export const listMyProducts = asyncHandler(async (req, res) => {
   res.json({ products });
 });
 
+export const getMyProduct = asyncHandler(async (req, res) => {
+  const product = await Product.findOne({ _id: req.params.id, seller: req.user._id });
+  if (!product) throw new ApiError(404, 'Product not found');
+
+  res.json({ product });
+});
+
 export const updateProduct = asyncHandler(async (req, res) => {
   const product = await Product.findOneAndUpdate(
     { _id: req.params.id, seller: req.user._id },
