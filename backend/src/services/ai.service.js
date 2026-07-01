@@ -47,11 +47,20 @@ Give 3 actionable, specific insights to improve their sales performance. Focus o
   return result.response.text().trim();
 };
 
+const withTimeout = (promise, ms, label) => {
+  return Promise.race([
+    promise,
+    new Promise((_, reject) => {
+      setTimeout(() => reject(new Error(`${label} timed out after ${ms}ms`)), ms);
+    })
+  ]);
+};
+
 // ── Main export ─────────────────────────────────────────────────────────────
 export const generateAiText = async (params) => {
   if (env.aiProvider === 'gemini' && env.geminiApiKey) {
     try {
-      return await geminiGenerate(params);
+      return await withTimeout(geminiGenerate(params), env.aiTimeoutMs, 'Gemini API');
     } catch (error) {
       console.error('Gemini API error, falling back to mock:', error.message);
       return mockGenerate(params);

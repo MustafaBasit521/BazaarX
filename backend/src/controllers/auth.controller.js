@@ -5,6 +5,7 @@ import { ApiError } from '../utils/apiError.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { signToken } from '../utils/jwt.js';
 import { slugify } from '../utils/slugify.js';
+import { sendWelcomeEmail } from '../services/email.service.js';
 
 const publicUser = (user) => ({
   id: user._id,
@@ -44,6 +45,7 @@ export const register = asyncHandler(async (req, res) => {
   }
 
   const token = signToken(user);
+  sendWelcomeEmail(user);
 
   res.status(201).json({
     message: 'Account created successfully',

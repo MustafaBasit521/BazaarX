@@ -1,3 +1,6 @@
+import { randomUUID } from 'crypto';
+import fs from 'fs/promises';
+import path from 'path';
 import { cloudinary, isCloudinaryConfigured } from '../config/cloudinary.js';
 import { ApiError } from '../utils/apiError.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
@@ -19,18 +22,44 @@ const uploadBufferToCloudinary = (buffer, folder) => {
   });
 };
 
-export const uploadImage = asyncHandler(async (req, res) => {
-  if (!isCloudinaryConfigured) {
-    throw new ApiError(503, 'Image upload is not configured yet. Add Cloudinary credentials to backend .env.');
-  }
+const extensionByMime = {
+  'image/jpeg': '.jpg',
+  'image/png': '.png',
+  'image/webp': '.webp',
+  'image/gif': '.gif'
+};
 
+const saveLocalImage = async (file, req) => {
+  const uploadDir = path.resolve('uploads', 'products');
+  await fs.mkdir(uploadDir, { recursive: true });
+
+  const extension = extensionByMime[file.mimetype] || path.extname(file.originalname).toLowerCase() || '.jpg';
+  const filename = `${randomUUID()}${extension}`;
+  const diskPath = path.join(uploadDir, filename);
+  await fs.writeFile(diskPath, file.buffer);
+
+  const baseUrl = `${req.protocol}://${req.get('host')}`;
+  return `${baseUrl}/uploads/products/${filename}`;
+};
+
+export const uploadImage = asyncHandler(async (req, res) => {
   if (!req.file) {
     throw new ApiError(422, 'Image file is required');
+  }
+
+  if (!isCloudinaryConfigured) {
+    const url = await saveLocalImage(req.file, req);
+    return res.status(201).json({
+      url,
+      storage: 'local',
+      message: 'Image uploaded locally. Use Cloudinary/S3 in production for permanent storage.'
+    });
   }
 
   const result = await uploadBufferToCloudinary(req.file.buffer, 'bazaarx');
   res.status(201).json({
     url: result.secure_url,
-    publicId: result.public_id
+    publicId: result.public_id,
+    storage: 'cloudinary'
   });
 });

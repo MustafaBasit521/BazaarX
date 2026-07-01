@@ -16,12 +16,20 @@ import uploadRoutes from './routes/upload.routes.js';
 
 export const app = express();
 
-const allowedOrigins = [env.clientUrl, env.adminClientUrl].filter(Boolean);
+const extraCorsOrigins = env.corsOrigins
+  .split(',')
+  .map((origin) => origin.trim())
+  .filter(Boolean);
+const allowedOrigins = [env.clientUrl, env.adminClientUrl, ...extraCorsOrigins].filter(Boolean);
 const isAllowedDevOrigin = (origin) => {
   if (env.nodeEnv === 'production') return false;
 
   return /^http:\/\/(localhost|127\.0\.0\.1|192\.168\.\d+\.\d+):(?:5173|5174)$/.test(origin);
 };
+
+if (env.nodeEnv === 'production') {
+  app.set('trust proxy', 1);
+}
 
 app.use(helmet());
 app.use(
@@ -36,14 +44,16 @@ app.use(
     credentials: true
   })
 );
-app.use(express.json({ limit: '1mb' }));
+app.use(express.json({ limit: env.jsonLimit }));
+app.use('/uploads', express.static('uploads'));
 app.use(morgan(env.nodeEnv === 'production' ? 'combined' : 'dev'));
 app.use(
   rateLimit({
-    windowMs: 15 * 60 * 1000,
-    limit: 300,
+    windowMs: env.rateLimitWindowMs,
+    limit: env.rateLimitMax,
     standardHeaders: true,
-    legacyHeaders: false
+    legacyHeaders: false,
+    message: { message: 'Too many requests. Please wait a moment and try again.' }
   })
 );
 

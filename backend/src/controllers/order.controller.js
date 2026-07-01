@@ -1,14 +1,25 @@
 import { Order } from '../models/Order.js';
 import { Product } from '../models/Product.js';
+import { User } from '../models/User.js';
+import {
+  sendCustomerOrderConfirmedEmail,
+  sendCustomerOrderPlacedEmail,
+  sendSellerOrderReceivedEmail
+} from '../services/email.service.js';
 import { ApiError } from '../utils/apiError.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 
 export const createOrder = asyncHandler(async (req, res) => {
-  const productIds = req.body.items.map((item) => item.product);
+  const quantityByProduct = req.body.items.reduce((map, item) => {
+    map.set(item.product, (map.get(item.product) || 0) + item.quantity);
+    return map;
+  }, new Map());
+  const requestedItems = [...quantityByProduct.entries()].map(([product, quantity]) => ({ product, quantity }));
+  const productIds = requestedItems.map((item) => item.product);
   const products = await Product.find({ _id: { $in: productIds }, status: 'active' });
   const productMap = new Map(products.map((product) => [product._id.toString(), product]));
 
-  const items = req.body.items.map((item) => {
+  const items = requestedItems.map((item) => {
     const product = productMap.get(item.product);
     if (!product) throw new ApiError(404, `Product not found: ${item.product}`);
     if (product.stock < item.quantity) throw new ApiError(409, `${product.name} has insufficient stock`);
@@ -24,18 +35,54 @@ export const createOrder = asyncHandler(async (req, res) => {
   });
 
   const totalAmount = items.reduce((sum, item) => sum + item.lineTotal, 0);
-  const order = await Order.create({
-    customer: req.user._id,
-    items,
-    shippingAddress: req.body.shippingAddress,
-    totalAmount
-  });
+  const decremented = [];
+  for (const item of requestedItems) {
+    const updatedProduct = await Product.findOneAndUpdate(
+      { _id: item.product, status: 'active', stock: { $gte: item.quantity } },
+      { $inc: { stock: -item.quantity } },
+      { new: true }
+    );
 
-  await Promise.all(
-    req.body.items.map((item) =>
-      Product.updateOne({ _id: item.product }, { $inc: { stock: -item.quantity } })
-    )
-  );
+    if (!updatedProduct) {
+      await Promise.all(
+        decremented.map((previous) =>
+          Product.updateOne({ _id: previous.product }, { $inc: { stock: previous.quantity } })
+        )
+      );
+      const product = productMap.get(item.product);
+      throw new ApiError(409, `${product?.name || 'Product'} has insufficient stock`);
+    }
+
+    decremented.push(item);
+  }
+
+  let order;
+  try {
+    order = await Order.create({
+      customer: req.user._id,
+      items,
+      shippingAddress: req.body.shippingAddress,
+      totalAmount
+    });
+  } catch (error) {
+    await Promise.all(
+      decremented.map((previous) =>
+        Product.updateOne({ _id: previous.product }, { $inc: { stock: previous.quantity } })
+      )
+    );
+    throw error;
+  }
+
+  sendCustomerOrderPlacedEmail(req.user, order);
+  const sellerIds = [...new Set(order.items.map((item) => item.seller.toString()))];
+  const sellers = await User.find({ _id: { $in: sellerIds } });
+  sellers.forEach((seller) => {
+    const sellerOrder = {
+      ...order.toObject(),
+      items: order.items.filter((item) => item.seller.toString() === seller._id.toString())
+    };
+    sendSellerOrderReceivedEmail(seller, sellerOrder);
+  });
 
   res.status(201).json({ message: 'Order placed', order });
 });
@@ -53,15 +100,21 @@ export const listMyOrders = asyncHandler(async (req, res) => {
 });
 
 export const updateOrderStatus = asyncHandler(async (req, res) => {
-  const order = await Order.findOneAndUpdate(
-    {
-      _id: req.params.id,
-      'items.seller': req.user._id
-    },
-    { status: req.body.status },
-    { new: true }
-  );
+  const existingOrder = await Order.findOne({
+    _id: req.params.id,
+    'items.seller': req.user._id
+  });
 
-  if (!order) throw new ApiError(404, 'Order not found');
+  if (!existingOrder) throw new ApiError(404, 'Order not found');
+
+  const previousStatus = existingOrder.status;
+  existingOrder.status = req.body.status;
+  const order = await existingOrder.save();
+
+  if (req.body.status === 'confirmed' && previousStatus !== 'confirmed') {
+    const customer = await User.findById(order.customer);
+    if (customer) sendCustomerOrderConfirmedEmail(customer, order);
+  }
+
   res.json({ message: 'Order status updated', order });
 });

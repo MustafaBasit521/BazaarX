@@ -8,17 +8,19 @@ export const notFound = (req, res, next) => {
 };
 
 export const errorHandler = (error, req, res, next) => {
-  const statusCode = error.statusCode || 500;
+  const isMulterLimit = error.code === 'LIMIT_FILE_SIZE';
+  const isMulterFileError = error.message?.startsWith('Only JPG');
+  const statusCode = isMulterLimit ? 413 : isMulterFileError ? 422 : error.statusCode || 500;
 
   if (error instanceof ZodError) {
     return res.status(422).json({
-      message: 'Validation failed',
+      message: error.issues.map((issue) => `${issue.path.join('.')}: ${issue.message}`).join(', '),
       errors: error.issues
     });
   }
 
   return res.status(statusCode).json({
-    message: error.message || 'Internal server error',
+    message: isMulterLimit ? 'Image file is too large' : error.message || 'Internal server error',
     details: error.details,
     stack: env.nodeEnv === 'production' ? undefined : error.stack
   });

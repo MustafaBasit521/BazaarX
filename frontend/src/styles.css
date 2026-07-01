@@ -108,6 +108,8 @@ img { max-width: 100%; display: block; }
 .productDetail img { border-radius: 14px; height: min(520px, 60vh); object-fit: cover; width: 100%; }
 .productDetail h1 { font-size: clamp(32px, 5vw, 54px); margin: 16px 0 8px; }
 .productDetail section { display: grid; gap: 14px; }
+.detailActions { display: flex; flex-wrap: wrap; gap: 12px; }
+.detailActions .primaryButton, .detailActions .outlineButton { flex: 1; min-width: 190px; }
 .detailPrice { color: var(--green); display: block; font-size: 32px; }
 
 .cartPanel { padding: 20px; }
@@ -159,6 +161,7 @@ img { max-width: 100%; display: block; }
 .dataPanel table { border-collapse: collapse; min-width: 680px; width: 100%; }
 .dataPanel th { background: #f7f9fc; color: #5c7093; font-size: 12px; text-align: left; text-transform: uppercase; }
 .dataPanel th, .dataPanel td { border-top: 1px solid var(--line); padding: 14px; }
+.tableActions { display: flex; flex-wrap: wrap; gap: 8px; }
 .tableProduct { align-items: center; display: flex; gap: 10px; }
 .tableProduct img { border-radius: 8px; height: 38px; object-fit: cover; width: 38px; }
 .pill { border: 1px solid; border-radius: 999px; display: inline-flex; font-size: 12px; font-weight: 800; padding: 4px 10px; text-transform: uppercase; }
@@ -206,9 +209,19 @@ img { max-width: 100%; display: block; }
 .profileHead p { color: var(--muted); margin: 0; }
 .accountCard nav { display: grid; padding: 14px; }
 .accountCard nav a, .accountCard nav button { align-items: center; background: transparent; border: 0; color: #31496d; display: flex; gap: 12px; min-height: 42px; padding: 0 12px; text-align: left; }
-.accountCard nav a.active { background: #e9fff5; border-radius: 10px; color: var(--green); font-weight: 800; }
-.accountCard nav button { border-top: 1px solid #edf1f6; color: var(--red); margin-top: 14px; padding-top: 14px; }
+.accountCard nav a.active, .accountCard nav button.active { background: #e9fff5; border-radius: 10px; color: var(--green); font-weight: 800; }
+.accountCard nav button.signOutButton { border-top: 1px solid #edf1f6; color: var(--red); margin-top: 14px; padding-top: 14px; }
+.accountCard nav button.active { border-top: 0; margin-top: 0; padding-top: 0; }
+.profileDetails { display: grid; gap: 10px; }
+.profileDetails p { align-items: center; border-bottom: 1px solid #edf1f6; display: flex; justify-content: space-between; margin: 0; padding: 12px 0; }
+.profileDetails p:last-child { border-bottom: 0; }
+.profileDetails span { color: var(--muted); }
 .notice { background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 12px; color: #1d4ed8; padding: 10px 12px; }
+.successPanel { background: #fff; border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--shadow); display: grid; justify-items: center; margin: 30px auto; max-width: 620px; padding: 42px 24px; text-align: center; }
+.successIcon { align-items: center; background: #dcfff0; border-radius: 999px; color: var(--green); display: inline-flex; height: 70px; justify-content: center; width: 70px; }
+.successPanel h1 { margin: 18px 0 8px; }
+.successPanel p { color: var(--muted); margin: 0 auto 14px; max-width: 460px; }
+.successPanel .orderRef { background: #f4f8fc; border-radius: 999px; color: #304866; padding: 8px 14px; }
 
 @media (max-width: 720px) {
   .landingNav { padding: 12px 18px; }

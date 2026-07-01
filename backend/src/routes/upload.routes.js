@@ -1,17 +1,19 @@
 import { Router } from 'express';
 import multer from 'multer';
+import { env } from '../config/env.js';
 import { uploadImage } from '../controllers/upload.controller.js';
 import { requireAuth, requireRoles } from '../middlewares/auth.js';
 
 const router = Router();
+const allowedImageTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
 const upload = multer({
   storage: multer.memoryStorage(),
   limits: {
-    fileSize: 5 * 1024 * 1024
+    fileSize: env.uploadMaxBytes
   },
   fileFilter(req, file, callback) {
-    if (!file.mimetype.startsWith('image/')) {
-      return callback(new Error('Only image files are allowed'));
+    if (!allowedImageTypes.includes(file.mimetype)) {
+      return callback(new Error('Only JPG, PNG, WEBP, and GIF image files are allowed'));
     }
 
     callback(null, true);

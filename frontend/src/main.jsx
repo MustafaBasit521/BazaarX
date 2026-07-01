@@ -28,7 +28,7 @@ import {
 import './styles.css';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
-const placeholderImage = 'https://images.unsplash.com/photo-1556742049-0cfed4f6a45d?auto=format&fit=crop&w=900&q=80';
+const placeholderImage = 'data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22800%22 height=%22600%22 viewBox=%220 0 800 600%22%3E%3Crect width=%22800%22 height=%22600%22 fill=%22%23eef3f8%22/%3E%3Crect x=%22276%22 y=%22208%22 width=%22248%22 height=%22184%22 rx=%2228%22 fill=%22%23ffffff%22 stroke=%22%23cbd8ea%22 stroke-width=%226%22/%3E%3Ccircle cx=%22352%22 cy=%22276%22 r=%2228%22 fill=%22%239fb4d0%22/%3E%3Cpath d=%22M306 356l74-72 54 52 34-32 46 52z%22 fill=%22%239fb4d0%22/%3E%3Ctext x=%22400%22 y=%22445%22 text-anchor=%22middle%22 font-family=%22Arial,sans-serif%22 font-size=%2232%22 font-weight=%22700%22 fill=%22%235c7093%22%3ENo image%3C/text%3E%3C/svg%3E';
 const categories = [
   { title: 'Fashion', image: 'https://images.unsplash.com/photo-1490481651871-ab68de25d43d?auto=format&fit=crop&w=800&q=80' },
   { title: 'Beauty', image: 'https://images.unsplash.com/photo-1522335789203-aabd1fc54bc9?auto=format&fit=crop&w=800&q=80' },
@@ -46,7 +46,12 @@ const api = async (path, options = {}) => {
     }
   });
   const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(data.message || 'Request failed');
+  if (!response.ok) {
+    const validationMessage = Array.isArray(data.errors)
+      ? data.errors.map((issue) => `${issue.path?.join('.') || 'field'}: ${issue.message}`).join(', ')
+      : '';
+    throw new Error(validationMessage || data.message || 'Request failed');
+  }
   return data;
 };
 
@@ -359,7 +364,12 @@ function ProductCard({ product, addToCart }) {
         <Link to={`/marketplace/products/${product._id}`}><h3>{product.name}</h3></Link>
         <p>Sold by: {product.sellerProfile?.shopName || 'Seller'}</p>
         <p className={outOfStock ? 'stockText danger' : 'stockText'}>{outOfStock ? 'Out of stock' : `${product.stock} in stock`}</p>
-        <div className="priceRow"><strong>${Number(product.price).toFixed(2)}</strong><button disabled={outOfStock} onClick={() => addToCart(product)}><Plus size={16} /> {outOfStock ? 'Sold Out' : 'Add'}</button></div>
+        <div className="priceRow">
+          <strong>${Number(product.price).toFixed(2)}</strong>
+          {addToCart
+            ? <button disabled={outOfStock} onClick={() => addToCart(product)}><Plus size={16} /> {outOfStock ? 'Sold Out' : 'Add'}</button>
+            : <Link className="softButton" to={`/marketplace/products/${product._id}`}>View</Link>}
+        </div>
       </div>
     </article>
   );
@@ -369,6 +379,7 @@ function ProductDetail({ addToCart, cartCount }) {
   const { id } = useParams();
   const [product, setProduct] = useState(null);
   const [message, setMessage] = useState('');
+  const [savedIds, setSavedIds] = useState(() => JSON.parse(localStorage.getItem('bazaarx_saved_items') || '[]'));
 
   useEffect(() => {
     api(`/marketplace/products/${id}`)
@@ -383,6 +394,16 @@ function ProductDetail({ addToCart, cartCount }) {
   if (!product) return <div className="marketPage"><StoreNav cartCount={cartCount} /><main className="pageSection"><p className="mutedText">Loading product...</p></main></div>;
 
   const outOfStock = product.stock < 1;
+  const isSaved = savedIds.includes(product._id);
+  const toggleSaved = () => {
+    setSavedIds((current) => {
+      const next = current.includes(product._id)
+        ? current.filter((savedId) => savedId !== product._id)
+        : [...current, product._id];
+      localStorage.setItem('bazaarx_saved_items', JSON.stringify(next));
+      return next;
+    });
+  };
 
   return (
     <div className="marketPage">
@@ -394,13 +415,17 @@ function ProductDetail({ addToCart, cartCount }) {
           <section>
             <span className="pill green">{product.category}</span>
             <h1>{product.name}</h1>
-            <p className="mutedText">Sold by: {product.sellerProfile?.shopName || 'Seller'}</p>
             <p className={outOfStock ? 'stockText danger' : 'stockText'}>{outOfStock ? 'Out of stock' : `${product.stock} in stock`}</p>
             <strong className="detailPrice">${Number(product.price).toFixed(2)}</strong>
             <p>{product.description || 'No description added yet.'}</p>
-            <button className="primaryButton" disabled={outOfStock} onClick={() => addToCart(product)}>
-              <ShoppingCart size={17} /> {outOfStock ? 'Out of Stock' : 'Add to Cart'}
-            </button>
+            <div className="detailActions">
+              <button className="primaryButton" disabled={outOfStock} onClick={() => addToCart(product)}>
+                <ShoppingCart size={17} /> {outOfStock ? 'Out of Stock' : 'Add to Cart'}
+              </button>
+              <button className="outlineButton" type="button" onClick={toggleSaved}>
+                <Heart size={17} /> {isSaved ? 'Saved' : 'Save Item'}
+              </button>
+            </div>
           </section>
         </div>
       </main>
@@ -441,14 +466,15 @@ function CartPage({ cart, cartCount, updateQty, removeFromCart }) {
   );
 }
 
-function Checkout({ cart }) {
+function Checkout({ cart, clearCart }) {
   const [message, setMessage] = useState('');
   const [form, setForm] = useState({ firstName: '', lastName: '', email: '', street: '', city: '', phone: '' });
+  const navigate = useNavigate();
 
   const placeOrder = async (event) => {
     event.preventDefault();
     try {
-      await api('/orders', {
+      const data = await api('/orders', {
         method: 'POST',
         body: JSON.stringify({
           items: cart.map((item) => ({ product: item._id, quantity: item.quantity })),
@@ -462,7 +488,8 @@ function Checkout({ cart }) {
           }
         })
       });
-      setMessage('Order placed successfully.');
+      clearCart();
+      navigate('/order-success', { replace: true, state: { orderId: data.order?._id } });
     } catch (err) {
       setMessage(err.message);
     }
@@ -479,6 +506,29 @@ function Checkout({ cart }) {
           {message && <p className="notice">{message}</p>}
           <button className="primaryButton" type="submit" disabled={!cart.length}>Place COD Order</button>
         </form>
+      </main>
+    </div>
+  );
+}
+
+function OrderSuccess() {
+  const location = useLocation();
+  const orderId = location.state?.orderId;
+
+  return (
+    <div className="marketPage">
+      <StoreNav />
+      <main className="pageSection">
+        <div className="successPanel">
+          <span className="successIcon"><ShoppingBag size={28} /></span>
+          <h1>Order Confirmed</h1>
+          <p>Your COD order has been placed successfully. The seller can now see it in their orders dashboard.</p>
+          {orderId && <p className="orderRef">Order ID: <b>{String(orderId).slice(-8)}</b></p>}
+          <div className="heroActions">
+            <Link className="primaryButton" to="/marketplace">Continue Shopping</Link>
+            <Link className="outlineButton" to="/account">View My Orders</Link>
+          </div>
+        </div>
       </main>
     </div>
   );
@@ -696,7 +746,26 @@ function EditProduct() {
 function SellerOrders() {
   const [orders, setOrders] = useState([]);
   const [q, setQ] = useState('');
-  useEffect(() => { api('/orders').then((data) => setOrders(data.orders || [])).catch(() => {}); }, []);
+  const [message, setMessage] = useState('');
+
+  const loadOrders = () => api('/orders').then((data) => setOrders(data.orders || [])).catch(() => {});
+
+  useEffect(() => { loadOrders(); }, []);
+
+  const updateStatus = async (orderId, status) => {
+    setMessage('');
+    try {
+      await api(`/orders/${orderId}/status`, {
+        method: 'PATCH',
+        body: JSON.stringify({ status })
+      });
+      setMessage(`Order marked as ${status}.`);
+      loadOrders();
+    } catch (err) {
+      setMessage(err.message);
+    }
+  };
+
   const filteredOrders = orders.filter((order) =>
     !q ||
     order._id.toLowerCase().includes(q.toLowerCase()) ||
@@ -704,7 +773,35 @@ function SellerOrders() {
     order.status.toLowerCase().includes(q.toLowerCase()) ||
     String(order.totalAmount).includes(q)
   );
-  return <AppShell><PageTitle title="Orders" subtitle="Track and manage your customer orders." /><DataPanel search="Search orders..." q={q} onSearchChange={setQ}>{filteredOrders.length === 0 ? <EmptyState title="No matching orders" text={orders.length ? 'Try another order ID, customer, status, or amount.' : 'Customer orders will appear here after checkout.'} /> : <table><thead><tr><th>Order ID</th><th>Customer</th><th>Date</th><th>Amount</th><th>Status</th></tr></thead><tbody>{filteredOrders.map((order) => <tr key={order._id}><td>{order._id.slice(-8)}</td><td>{order.customer?.name || 'Customer'}</td><td>{new Date(order.createdAt).toLocaleDateString()}</td><td>${Number(order.totalAmount).toFixed(2)}</td><td><span className="pill yellow">{order.status}</span></td></tr>)}</tbody></table>}</DataPanel></AppShell>;
+  return (
+    <AppShell>
+      <PageTitle title="Orders" subtitle="Track and manage your customer orders." />
+      {message && <p className="notice" style={{ margin: '0 17px 16px' }}>{message}</p>}
+      <DataPanel search="Search orders..." q={q} onSearchChange={setQ}>
+        {filteredOrders.length === 0
+          ? <EmptyState title="No matching orders" text={orders.length ? 'Try another order ID, customer, status, or amount.' : 'Customer orders will appear here after checkout.'} />
+          : <table>
+              <thead><tr><th>Order ID</th><th>Customer</th><th>Date</th><th>Amount</th><th>Status</th><th>Actions</th></tr></thead>
+              <tbody>{filteredOrders.map((order) => (
+                <tr key={order._id}>
+                  <td>{order._id.slice(-8)}</td>
+                  <td>{order.customer?.name || 'Customer'}</td>
+                  <td>{new Date(order.createdAt).toLocaleDateString()}</td>
+                  <td>${Number(order.totalAmount).toFixed(2)}</td>
+                  <td><span className="pill yellow">{order.status}</span></td>
+                  <td>
+                    <div className="tableActions">
+                      {order.status === 'pending' && <button className="softButton" onClick={() => updateStatus(order._id, 'confirmed')}>Confirm</button>}
+                      {order.status === 'confirmed' && <button className="softButton" onClick={() => updateStatus(order._id, 'shipped')}>Ship</button>}
+                      {order.status === 'shipped' && <button className="softButton" onClick={() => updateStatus(order._id, 'delivered')}>Deliver</button>}
+                    </div>
+                  </td>
+                </tr>
+              ))}</tbody>
+            </table>}
+      </DataPanel>
+    </AppShell>
+  );
 }
 
 function CustomersPage() {
@@ -946,11 +1043,29 @@ function SettingsPage() {
 function AccountPage({ auth }) {
   const [orders, setOrders] = useState([]);
   const [loadingOrders, setLoadingOrders] = useState(true);
+  const [activeTab, setActiveTab] = useState('orders');
+  const [savedProducts, setSavedProducts] = useState([]);
+  const [loadingSaved, setLoadingSaved] = useState(false);
   const initials = auth.user?.name?.split(' ').map((part) => part[0]).join('').slice(0, 2).toUpperCase() || 'U';
 
   useEffect(() => {
     api('/orders').then((d) => setOrders(d.orders || [])).catch(() => {}).finally(() => setLoadingOrders(false));
   }, []);
+
+  useEffect(() => {
+    if (activeTab !== 'saved') return;
+
+    const savedIds = JSON.parse(localStorage.getItem('bazaarx_saved_items') || '[]');
+    if (savedIds.length === 0) {
+      setSavedProducts([]);
+      return;
+    }
+
+    setLoadingSaved(true);
+    Promise.all(savedIds.map((savedId) => api(`/marketplace/products/${savedId}`).then((d) => d.product).catch(() => null)))
+      .then((products) => setSavedProducts(products.filter(Boolean)))
+      .finally(() => setLoadingSaved(false));
+  }, [activeTab]);
 
   return (
     <div className="marketPage">
@@ -962,34 +1077,60 @@ function AccountPage({ auth }) {
             <div><h3>{auth.user?.name}</h3><p>{auth.user?.email}</p></div>
           </div>
           <nav>
-            <a className="active"><ShoppingBag /> My Orders</a>
-            <a><Heart /> Saved Items</a>
-            <a><User /> Profile</a>
-            <button onClick={auth.logout}>Sign Out</button>
+            <button className={activeTab === 'orders' ? 'active' : ''} type="button" onClick={() => setActiveTab('orders')}><ShoppingBag /> My Orders</button>
+            <button className={activeTab === 'saved' ? 'active' : ''} type="button" onClick={() => setActiveTab('saved')}><Heart /> Saved Items</button>
+            <button className={activeTab === 'profile' ? 'active' : ''} type="button" onClick={() => setActiveTab('profile')}><User /> Profile</button>
+            <button className="signOutButton" onClick={auth.logout}>Sign Out</button>
           </nav>
         </div>
-        <h1>My Orders</h1>
-        {loadingOrders && <p style={{ color: 'var(--muted)' }}>Loading orders…</p>}
-        {!loadingOrders && orders.length === 0 && <EmptyState title="No orders yet" text="Your orders will appear here after you complete checkout." />}
-        {orders.map((order) => (
-          <div key={order._id} style={{ background: '#fff', border: '1px solid var(--line)', borderRadius: 14, marginBottom: 14, padding: 18 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-              <div>
-                <b>Order #{order._id.slice(-8).toUpperCase()}</b>
-                <p style={{ margin: '2px 0 0', color: 'var(--muted)', fontSize: 13 }}>{new Date(order.createdAt).toLocaleDateString('en-PK', { dateStyle: 'medium' })}</p>
+
+        {activeTab === 'orders' && (
+          <>
+            <h1>My Orders</h1>
+            {loadingOrders && <p style={{ color: 'var(--muted)' }}>Loading orders…</p>}
+            {!loadingOrders && orders.length === 0 && <EmptyState title="No orders yet" text="Your orders will appear here after you complete checkout." />}
+            {orders.map((order) => (
+              <div key={order._id} style={{ background: '#fff', border: '1px solid var(--line)', borderRadius: 14, marginBottom: 14, padding: 18 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+                  <div>
+                    <b>Order #{order._id.slice(-8).toUpperCase()}</b>
+                    <p style={{ margin: '2px 0 0', color: 'var(--muted)', fontSize: 13 }}>{new Date(order.createdAt).toLocaleDateString('en-PK', { dateStyle: 'medium' })}</p>
+                  </div>
+                  <div style={{ textAlign: 'right' }}>
+                    <span className="pill yellow">{order.status}</span>
+                    <p style={{ margin: '4px 0 0', fontWeight: 800, color: 'var(--green)' }}>${Number(order.totalAmount).toFixed(2)}</p>
+                  </div>
+                </div>
+                <div style={{ borderTop: '1px solid var(--line)', paddingTop: 10 }}>
+                  {order.items?.map((item, i) => (
+                    <p key={i} style={{ margin: '4px 0', fontSize: 14 }}>{item.name} × {item.quantity} — <b>${Number(item.lineTotal).toFixed(2)}</b></p>
+                  ))}
+                </div>
               </div>
-              <div style={{ textAlign: 'right' }}>
-                <span className="pill yellow">{order.status}</span>
-                <p style={{ margin: '4px 0 0', fontWeight: 800, color: 'var(--green)' }}>${Number(order.totalAmount).toFixed(2)}</p>
-              </div>
-            </div>
-            <div style={{ borderTop: '1px solid var(--line)', paddingTop: 10 }}>
-              {order.items?.map((item, i) => (
-                <p key={i} style={{ margin: '4px 0', fontSize: 14 }}>{item.name} × {item.quantity} — <b>${Number(item.lineTotal).toFixed(2)}</b></p>
-              ))}
+            ))}
+          </>
+        )}
+
+        {activeTab === 'saved' && (
+          <>
+            <h1>Saved Items</h1>
+            {loadingSaved && <p style={{ color: 'var(--muted)' }}>Loading saved items…</p>}
+            {!loadingSaved && savedProducts.length === 0 && <EmptyState title="No saved items yet" text="Open a product and tap Save Item to keep it here." />}
+            <div className="productGrid">{savedProducts.map((product) => <ProductCard key={product._id} product={product} />)}</div>
+          </>
+        )}
+
+        {activeTab === 'profile' && (
+          <div className="formCard">
+            <h1>Profile</h1>
+            <div className="profileDetails">
+              <p><span>Name</span><b>{auth.user?.name || 'User'}</b></p>
+              <p><span>Email</span><b>{auth.user?.email || 'No email'}</b></p>
+              <p><span>Account Type</span><b>{auth.user?.role || 'customer'}</b></p>
+              <p><span>Status</span><b>{auth.user?.status || 'active'}</b></p>
             </div>
           </div>
-        ))}
+        )}
       </main>
     </div>
   );
@@ -1055,6 +1196,9 @@ function App() {
     },
     removeFromCart(id) {
       setCart((items) => items.filter((item) => item._id !== id));
+    },
+    clearCart() {
+      setCart([]);
     }
   }), []);
 
@@ -1067,7 +1211,8 @@ function App() {
         <Route path="/marketplace" element={<Marketplace cart={cart} addToCart={cartApi.addToCart} />} />
         <Route path="/marketplace/products/:id" element={<ProductDetail cartCount={cartCount} addToCart={cartApi.addToCart} />} />
         <Route path="/cart" element={<CartPage cart={cart} cartCount={cartCount} updateQty={cartApi.updateQty} removeFromCart={cartApi.removeFromCart} />} />
-        <Route path="/checkout" element={<Protected auth={auth} roles={['customer']}><Checkout cart={cart} /></Protected>} />
+        <Route path="/checkout" element={<Protected auth={auth} roles={['customer']}><Checkout cart={cart} clearCart={cartApi.clearCart} /></Protected>} />
+        <Route path="/order-success" element={<Protected auth={auth} roles={['customer']}><OrderSuccess /></Protected>} />
         <Route path="/account" element={<Protected auth={auth}><AccountPage auth={auth} /></Protected>} />
         <Route path="/seller" element={<Protected auth={auth} roles={['seller']}><SellerDashboard /></Protected>} />
         <Route path="/seller/products" element={<Protected auth={auth} roles={['seller']}><SellerProducts /></Protected>} />
