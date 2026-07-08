@@ -7,11 +7,15 @@ import {
   Box,
   Camera,
   ChevronLeft,
+  Eye,
+  EyeOff,
   Filter,
   Heart,
   Lock,
   Mail,
   Menu,
+  Mic2,
+  Moon,
   Package,
   Plus,
   Search,
@@ -20,6 +24,7 @@ import {
   ShoppingCart,
   Sparkles,
   Store,
+  Sun,
   Trash2,
   TrendingUp,
   Truck,
@@ -34,6 +39,34 @@ const categories = [
   { title: 'Beauty', image: 'https://images.unsplash.com/photo-1522335789203-aabd1fc54bc9?auto=format&fit=crop&w=800&q=80' },
   { title: 'Home', image: 'https://images.unsplash.com/photo-1524758631624-e2822e304c36?auto=format&fit=crop&w=800&q=80' }
 ];
+
+const getInitialTheme = () => {
+  const saved = localStorage.getItem('bazaarx_theme');
+  if (saved) return saved;
+  return window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+};
+
+function useTheme() {
+  const [theme, setTheme] = useState(getInitialTheme);
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    localStorage.setItem('bazaarx_theme', theme);
+  }, [theme]);
+
+  return [theme, () => setTheme((current) => (current === 'dark' ? 'light' : 'dark'))];
+}
+
+function ThemeToggle() {
+  const [theme, toggleTheme] = useTheme();
+  const isDark = theme === 'dark';
+
+  return (
+    <button className="themeToggle" type="button" onClick={toggleTheme} aria-label={`Switch to ${isDark ? 'light' : 'dark'} mode`}>
+      <span>{isDark ? <Moon size={15} /> : <Sun size={15} />}</span>
+    </button>
+  );
+}
 
 const api = async (path, options = {}) => {
   const token = localStorage.getItem('bazaarx_token');
@@ -93,7 +126,7 @@ function EmptyState({ title, text }) {
   return <div className="formCard"><h2>{title}</h2><p>{text}</p></div>;
 }
 
-function StoreNav({ cartCount = 0, searchValue = '', onSearchChange, onSearchSubmit }) {
+function StoreNav({ cartCount = 0, searchValue = '', onSearchChange, onSearchSubmit, suggestions = [], onSuggestionClick }) {
   return (
     <header className="storeNav">
       <Link className="iconButton green" to="/marketplace" aria-label="Marketplace"><Store size={18} /></Link>
@@ -105,9 +138,18 @@ function StoreNav({ cartCount = 0, searchValue = '', onSearchChange, onSearchSub
           value={searchValue}
           onChange={(event) => onSearchChange?.(event.target.value)}
         />
+        <button className="voiceButton" type="button" aria-label="Voice search"><Mic2 size={16} /></button>
+        {searchValue && suggestions.length > 0 && (
+          <div className="suggestionsPanel">
+            {suggestions.slice(0, 5).map((suggestion) => (
+              <button key={suggestion} type="button" onClick={() => onSuggestionClick?.(suggestion)}>{suggestion}</button>
+            ))}
+          </div>
+        )}
       </form>
       <Link className="cartIcon" to="/cart" aria-label="Cart"><ShoppingCart size={21} /><b>{cartCount}</b></Link>
       <Link className="iconButton" to="/account" aria-label="Account"><User size={18} /></Link>
+      <ThemeToggle />
     </header>
   );
 }
@@ -154,6 +196,7 @@ function AppShell({ children }) {
         <div className="topBar">
           <button className="menuButton" type="button" aria-label="Open menu" onClick={() => setRailOpen((open) => !open)}><Menu size={20} /></button>
           <button className="softButton" type="button" onClick={signOut}>Sign Out</button>
+          <ThemeToggle />
           <Bell size={20} />
         </div>
         {children}
@@ -170,16 +213,18 @@ function Landing() {
         <nav>
           <Link to="/marketplace">Marketplace</Link>
           <Link to="/login">Log in</Link>
+          <ThemeToggle />
           <Link className="darkButton small" to="/register">Get Started</Link>
         </nav>
       </header>
       <section className="hero">
+        <div className="heroMesh" aria-hidden="true" />
         <span className="liveBadge"><Sparkles size={14} /> BazaarX AI 2.0 is now live</span>
         <h1>Launch and Grow Your <span>Online Shop with AI</span></h1>
         <p>The ultimate multi-vendor marketplace and AI seller assistant. Create your shop, automate descriptions, and sell to thousands of customers instantly.</p>
         <div className="heroActions">
-          <Link className="primaryButton" to="/register">Open a Shop</Link>
-          <Link className="outlineButton" to="/marketplace">Explore Marketplace</Link>
+          <Link className="primaryButton magnetic" to="/register">Open a Shop</Link>
+          <Link className="outlineButton magnetic" to="/marketplace">Explore Marketplace</Link>
         </div>
         <small>No credit card required. 14-day free trial.</small>
         <div className="browserMock">
@@ -187,22 +232,42 @@ function Landing() {
           <img alt="Marketplace preview" src={placeholderImage} />
         </div>
       </section>
+      <section className="howItWorks">
+        <span className="liveBadge">Trusted by 1,200+ emerging sellers</span>
+        <h2>How BazaarX Works</h2>
+        <div className="stepsGrid">
+          {[
+            ['Open your shop', 'Create a seller account and list your first products.'],
+            ['Use AI tools', 'Generate descriptions, replies, captions, and insights.'],
+            ['Sell smarter', 'Track orders, customers, stock, and growth from one dashboard.']
+          ].map(([title, text], index) => (
+            <article className="stepCard reveal" style={{ '--delay': `${index * 120}ms` }} key={title}>
+              <span>{index + 1}</span>
+              <h3>{title}</h3>
+              <p>{text}</p>
+            </article>
+          ))}
+        </div>
+      </section>
     </div>
   );
 }
 
 function AuthPage({ children, wide = false }) {
-  return <div className={`authPage ${wide ? 'wide' : ''}`}><div className="authCard">{children}</div></div>;
+  return <div className={`authPage ${wide ? 'wide' : ''}`}><div className="authArt"><Brand /><h2>Build your marketplace command center.</h2><p>AI-assisted selling, curated shopping, and live store operations in one place.</p></div><div className="authCard">{children}</div></div>;
 }
 
 function Login({ auth }) {
   const navigate = useNavigate();
   const [form, setForm] = useState({ email: '', password: '' });
   const [error, setError] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [loading, setLoading] = useState(false);
 
   const submit = async (event) => {
     event.preventDefault();
     setError('');
+    setLoading(true);
     try {
       const data = await api('/auth/login', { method: 'POST', body: JSON.stringify(form) });
       if (data.user.role === 'super_admin') {
@@ -213,6 +278,8 @@ function Login({ auth }) {
       navigate(data.user.role === 'seller' ? '/seller' : '/marketplace');
     } catch (err) {
       setError(err.message);
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -223,11 +290,12 @@ function Login({ auth }) {
       <p>Sign in to shop or manage your online store.</p>
       <form onSubmit={submit} className="authForm">
         <label>Email address</label>
-        <div className="inputIcon"><Mail size={18} /><input value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} /></div>
+        <div className="inputIcon floating"><Mail size={18} /><input placeholder=" " value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} /><span>Email address</span></div>
         <label>Password</label>
-        <div className="inputIcon"><Lock size={18} /><input type="password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} /></div>
+        <div className="inputIcon floating"><Lock size={18} /><input type={showPassword ? 'text' : 'password'} placeholder=" " value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} /><span>Password</span><button type="button" aria-label="Toggle password visibility" onClick={() => setShowPassword((value) => !value)}>{showPassword ? <EyeOff size={16} /> : <Eye size={16} />}</button></div>
         {error && <p className="errorText">{error}</p>}
-        <button className="primaryButton" type="submit">Sign in</button>
+        <button className="socialButton" type="button">Continue with Google</button>
+        <button className="primaryButton" type="submit" disabled={loading}>{loading ? 'Signing in...' : 'Sign in'}</button>
       </form>
       <p className="centerText">Don't have an account? <Link to="/register">Sign up for free</Link></p>
     </AuthPage>
@@ -239,6 +307,7 @@ function Register({ auth }) {
   const [role, setRole] = useState('customer');
   const [form, setForm] = useState({ name: '', email: '', password: '', shopName: '' });
   const [error, setError] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
 
   const submit = async (event) => {
     event.preventDefault();
@@ -266,7 +335,7 @@ function Register({ auth }) {
         <div className="inputIcon"><Mail size={18} /><input placeholder="you@example.com" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} /></div>
         {role === 'seller' && <><label>Shop Name</label><div className="inputIcon"><Store size={18} /><input placeholder="Your store name" value={form.shopName} onChange={(e) => setForm({ ...form, shopName: e.target.value })} /></div></>}
         <label>Password</label>
-        <div className="inputIcon"><Lock size={18} /><input type="password" placeholder="Minimum 8 characters" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} /></div>
+        <div className="inputIcon"><Lock size={18} /><input type={showPassword ? 'text' : 'password'} placeholder="Minimum 8 characters" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} /><button type="button" aria-label="Toggle password visibility" onClick={() => setShowPassword((value) => !value)}>{showPassword ? <EyeOff size={16} /> : <Eye size={16} />}</button></div>
         {error && <p className="errorText">{error}</p>}
         <button className="darkButton" type="submit">Create {role === 'seller' ? 'Seller' : 'Customer'} Account</button>
       </form>
@@ -279,6 +348,7 @@ function Marketplace({ cart, addToCart }) {
   const [products, setProducts] = useState([]);
   const cartCount = cart.reduce((sum, item) => sum + item.quantity, 0);
   const [message, setMessage] = useState('');
+  const [loadingProducts, setLoadingProducts] = useState(true);
   const [filters, setFilters] = useState({
     q: '',
     category: '',
@@ -288,6 +358,7 @@ function Marketplace({ cart, addToCart }) {
   });
 
   useEffect(() => {
+    setLoadingProducts(true);
     const timeout = window.setTimeout(() => {
       const params = new URLSearchParams();
       Object.entries(filters).forEach(([key, value]) => {
@@ -302,7 +373,8 @@ function Marketplace({ cart, addToCart }) {
         .catch(() => {
           setProducts([]);
           setMessage('Marketplace is not available right now. Please make sure the backend is running, then try again.');
-        });
+        })
+        .finally(() => setLoadingProducts(false));
     }, 250);
 
     return () => window.clearTimeout(timeout);
@@ -311,6 +383,8 @@ function Marketplace({ cart, addToCart }) {
   const clearFilters = () => {
     setFilters({ q: '', category: '', minPrice: '', maxPrice: '', sort: 'newest' });
   };
+  const suggestions = [...new Set(products.flatMap((product) => [product.name, product.category, product.sellerProfile?.shopName].filter(Boolean)))]
+    .filter((value) => value.toLowerCase().includes(filters.q.toLowerCase()));
 
   return (
     <div className="marketPage">
@@ -319,6 +393,8 @@ function Marketplace({ cart, addToCart }) {
         searchValue={filters.q}
         onSearchChange={(q) => setFilters((current) => ({ ...current, q }))}
         onSearchSubmit={(event) => event.preventDefault()}
+        suggestions={suggestions}
+        onSuggestionClick={(q) => setFilters((current) => ({ ...current, q }))}
       />
       <section className="marketHero">
         <span className="ghostBadge"><TrendingUp size={14} /> Discover emerging brands</span>
@@ -328,7 +404,7 @@ function Marketplace({ cart, addToCart }) {
       </section>
       <section className="pageSection">
         <h2>Shop by Category</h2>
-        <div className="categoryGrid">{categories.map((cat) => <div className="categoryTile" key={cat.title}><img alt={cat.title} src={cat.image} /><span>{cat.title}</span></div>)}</div>
+        <div className="categoryGrid">{categories.map((cat) => <button className="categoryTile" type="button" onClick={() => setFilters((current) => ({ ...current, category: cat.title }))} key={cat.title}><img alt={cat.title} src={cat.image} /><span>{cat.title}</span></button>)}</div>
       </section>
       <section id="products" className="pageSection">
         <div className="sectionHead marketplaceHead">
@@ -346,7 +422,8 @@ function Marketplace({ cart, addToCart }) {
         </div>
         {message && <p className="notice">{message}</p>}
         {!message && products.length === 0 && <EmptyState title="No matching products" text="Try a different search, category, or price range." />}
-        <div className="productGrid">{products.map((product) => <ProductCard key={product._id} product={product} addToCart={addToCart} />)}</div>
+        {loadingProducts && <div className="productGrid">{[1, 2, 3, 4].map((item) => <div className="skeletonCard" key={item} />)}</div>}
+        {!loadingProducts && <div className="productGrid">{products.map((product) => <ProductCard key={product._id} product={product} addToCart={addToCart} />)}</div>}
       </section>
     </div>
   );
@@ -354,11 +431,23 @@ function Marketplace({ cart, addToCart }) {
 
 function ProductCard({ product, addToCart }) {
   const outOfStock = product.stock < 1;
+  const [saved, setSaved] = useState(() => JSON.parse(localStorage.getItem('bazaarx_saved_items') || '[]').includes(product._id));
+  const toggleSaved = (event) => {
+    event.preventDefault();
+    setSaved((current) => {
+      const savedItems = JSON.parse(localStorage.getItem('bazaarx_saved_items') || '[]');
+      const next = current ? savedItems.filter((id) => id !== product._id) : [...new Set([...savedItems, product._id])];
+      localStorage.setItem('bazaarx_saved_items', JSON.stringify(next));
+      return !current;
+    });
+  };
 
   return (
     <article className="productCard">
+      <button className={saved ? 'wishButton saved' : 'wishButton'} type="button" aria-label="Save item" onClick={toggleSaved}><Heart size={16} /></button>
       <Link to={`/marketplace/products/${product._id}`}>
         <img alt={product.name} src={product.images?.[0] || placeholderImage} onError={handleImageError} />
+        <span className="quickView">Quick View</span>
       </Link>
       <div>
         <Link to={`/marketplace/products/${product._id}`}><h3>{product.name}</h3></Link>

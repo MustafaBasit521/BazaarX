@@ -14,11 +14,38 @@ import {
   ShoppingCart,
   Sparkles,
   Store,
+  Sun,
+  Moon,
   Users
 } from 'lucide-react';
 import './styles.css';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
+
+const getInitialTheme = () => {
+  const saved = localStorage.getItem('bazaarx_theme');
+  if (saved) return saved;
+  return window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+};
+
+function useTheme() {
+  const [theme, setTheme] = useState(getInitialTheme);
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    localStorage.setItem('bazaarx_theme', theme);
+  }, [theme]);
+  return [theme, () => setTheme((current) => (current === 'dark' ? 'light' : 'dark'))];
+}
+
+function ThemeToggle() {
+  const [theme, toggleTheme] = useTheme();
+  const isDark = theme === 'dark';
+  return (
+    <button className="themeToggle" type="button" onClick={toggleTheme} aria-label={`Switch to ${isDark ? 'light' : 'dark'} mode`}>
+      <span>{isDark ? <Moon size={15} /> : <Sun size={15} />}</span>
+    </button>
+  );
+}
 
 const api = async (path, options = {}) => {
   const token = localStorage.getItem('bazaarx_admin_token');
@@ -143,6 +170,7 @@ function AdminShell({ auth, children }) {
         <div className="topBar">
           <button className="menuButton" type="button" aria-label="Open menu" onClick={() => setRailOpen((open) => !open)}><Menu size={20} /></button>
           <button className="softButton" onClick={auth.logout}>Sign Out</button>
+          <ThemeToggle />
           <Bell size={20} />
         </div>
         <AdminNav />
@@ -174,8 +202,18 @@ function PageTitle({ title, subtitle }) {
   return <div className="pageTitle"><div><h1>{title}</h1><p>{subtitle}</p></div></div>;
 }
 
-function Metric({ icon, label, value }) {
-  return <div className="metricCard">{icon && <span className="metricIcon">{icon}</span>}<h2>{value}</h2><p>{label}</p></div>;
+function Metric({ icon, label, value, tone = 'up' }) {
+  return (
+    <div className="metricCard enhancedMetric">
+      {icon && <span className="metricIcon">{icon}</span>}
+      <span className={tone === 'down' ? 'metricBadge muted' : 'metricBadge'}>{tone === 'down' ? '↓ -2%' : '↗ +12%'}</span>
+      <h2>{value}</h2>
+      <p>{label}</p>
+      <svg className="sparkline" viewBox="0 0 120 36" aria-hidden="true">
+        <path d={tone === 'down' ? 'M2 7 C24 10 31 24 47 19 S73 12 88 22 S108 30 118 26' : 'M2 28 C22 22 29 30 46 18 S70 20 86 10 S106 8 118 4'} />
+      </svg>
+    </div>
+  );
 }
 
 function DataPanel({ search, children, q = '', onSearchChange = () => {}, onFilterClick, filtersActive = false }) {
@@ -204,10 +242,12 @@ function EmptyState({ title, text }) {
 
 function Overview() {
   const [stats, setStats] = useState(null);
+  const [orders, setOrders] = useState([]);
   const [error, setError] = useState('');
 
   useEffect(() => {
     api('/admin/dashboard').then((data) => setStats(data.stats)).catch((err) => setError(err.message));
+    api('/admin/orders').then((data) => setOrders(data.orders || [])).catch(() => {});
   }, []);
 
   return (
@@ -219,6 +259,32 @@ function Overview() {
         <Metric icon={<Users />} label="Total Customers" value={stats?.customers ?? 0} />
         <Metric icon={<ShoppingCart />} label="Total Orders" value={stats?.orders ?? 0} />
         <Metric icon={<BadgeDollarSign />} label="Platform Revenue" value={`$${Number(stats?.revenue || 0).toFixed(2)}`} />
+      </div>
+      <div className="dashboardGrid">
+        <section className="analyticsCard">
+          <div><h2>Revenue Analytics</h2><p>7-day marketplace pulse</p></div>
+          <div className="areaChart" aria-label="Revenue trend chart"><i /><i /><i /><i /><i /><i /><i /></div>
+        </section>
+        <section className="analyticsCard">
+          <div><h2>Recent Orders</h2><p>Latest customer activity</p></div>
+          {orders.slice(0, 5).map((order) => (
+            <div className="miniOrder" key={order._id}>
+              <span>#{order._id.slice(-6).toUpperCase()}</span>
+              <b>${Number(order.totalAmount || 0).toFixed(2)}</b>
+              <em>{order.status}</em>
+            </div>
+          ))}
+          {orders.length === 0 && <p className="notice">No orders yet.</p>}
+        </section>
+        <section className="analyticsCard">
+          <div><h2>Top Sellers</h2><p>Current leaderboard snapshot</p></div>
+          {['Velvet & Co.', 'Earth & Fire', 'Ali Store'].map((seller, index) => (
+            <div className="sellerRank" key={seller}>
+              <span>{seller.slice(0, 2).toUpperCase()}</span>
+              <p>{seller}<i style={{ width: `${88 - index * 18}%` }} /></p>
+            </div>
+          ))}
+        </section>
       </div>
     </>
   );
