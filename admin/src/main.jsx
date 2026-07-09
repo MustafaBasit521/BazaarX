@@ -142,6 +142,8 @@ function AdminShell({ auth, children }) {
     ['/customers', 'Customers', <Users size={19} />],
     ['/products', 'Products', <Box size={19} />],
     ['/orders', 'Orders', <ShoppingCart size={19} />],
+    ['/payments', 'Payments', <BadgeDollarSign size={19} />],
+    ['/payouts', 'Payouts', <BadgeDollarSign size={19} />],
     ['/plans', 'Plans', <BadgeDollarSign size={19} />]
   ];
 
@@ -188,6 +190,9 @@ function AdminNav() {
     ['/customers', 'Customers'],
     ['/products', 'Products'],
     ['/orders', 'Orders'],
+    ['/payments', 'Payments'],
+    ['/commissions', 'Commissions'],
+    ['/payouts', 'Payouts'],
     ['/plans', 'Plans']
   ];
 
@@ -503,6 +508,73 @@ function PlansPage() {
   );
 }
 
+function PaymentsPage() {
+  const [payments, setPayments] = useState([]);
+  const [error, setError] = useState('');
+
+  const load = () => api('/admin/payments').then((data) => setPayments(data.payments || [])).catch((err) => setError(err.message));
+  useEffect(load, []);
+
+  const verify = async (id) => {
+    await api(`/admin/payments/${id}/verify-manual`, { method: 'PATCH' });
+    load();
+  };
+  const reject = async (id) => {
+    await api(`/admin/payments/${id}/reject-manual`, { method: 'PATCH' });
+    load();
+  };
+
+  return (
+    <>
+      <PageTitle title="Payments" subtitle="Customer payments and manual verification queue." />
+      {error && <p className="errorText">{error}</p>}
+      <DataPanel search="Search payments...">
+        {payments.length === 0 ? <EmptyState title="No payments yet" text="Payments will appear after checkout." /> : <table><thead><tr><th>Customer</th><th>Method</th><th>Provider</th><th>Amount</th><th>Status</th><th>Actions</th></tr></thead><tbody>{payments.map((payment) => <tr key={payment._id}><td>{payment.customer?.name || 'Customer'}</td><td>{payment.paymentMethod}</td><td>{payment.provider}</td><td>PKR {Number(payment.amount).toFixed(2)}</td><td><span className="pill yellow">{payment.status}</span></td><td><div className="tableActions">{payment.paymentMethod?.startsWith('manual_') && payment.status === 'pending' && <><button className="softButton" onClick={() => verify(payment._id)}>Verify</button><button className="dangerButton" onClick={() => reject(payment._id)}>Reject</button></>}</div></td></tr>)}</tbody></table>}
+      </DataPanel>
+    </>
+  );
+}
+
+function CommissionsPage() {
+  const [commissions, setCommissions] = useState([]);
+  const [error, setError] = useState('');
+  useEffect(() => {
+    api('/admin/commissions').then((data) => setCommissions(data.commissions || [])).catch((err) => setError(err.message));
+  }, []);
+  return (
+    <>
+      <PageTitle title="Commissions" subtitle="BazaarX commission calculated from paid payments." />
+      {error && <p className="errorText">{error}</p>}
+      <DataPanel search="Search commissions...">
+        {commissions.length === 0 ? <EmptyState title="No commissions yet" text="Commissions appear when payments are marked paid." /> : <table><thead><tr><th>Seller</th><th>Order Amount</th><th>Rate</th><th>Commission</th><th>Seller Amount</th><th>Status</th></tr></thead><tbody>{commissions.map((commission) => <tr key={commission._id}><td>{commission.seller?.name || 'Seller'}</td><td>PKR {Number(commission.orderAmount).toFixed(2)}</td><td>{commission.commissionRate}%</td><td>PKR {Number(commission.commissionAmount).toFixed(2)}</td><td>PKR {Number(commission.sellerAmount).toFixed(2)}</td><td><span className="pill green">{commission.status}</span></td></tr>)}</tbody></table>}
+      </DataPanel>
+    </>
+  );
+}
+
+function PayoutsPage() {
+  const [payouts, setPayouts] = useState([]);
+  const [error, setError] = useState('');
+
+  const load = () => api('/admin/payouts').then((data) => setPayouts(data.payouts || [])).catch((err) => setError(err.message));
+  useEffect(load, []);
+
+  const update = async (id, status) => {
+    await api(`/admin/payouts/${id}/status`, { method: 'PATCH', body: JSON.stringify({ status }) });
+    load();
+  };
+
+  return (
+    <>
+      <PageTitle title="Payout Requests" subtitle="Process seller payout requests from available balances." />
+      {error && <p className="errorText">{error}</p>}
+      <DataPanel search="Search payouts...">
+        {payouts.length === 0 ? <EmptyState title="No payout requests yet" text="Seller payout requests will appear here." /> : <table><thead><tr><th>Seller</th><th>Amount</th><th>Method</th><th>Account</th><th>Status</th><th>Actions</th></tr></thead><tbody>{payouts.map((payout) => <tr key={payout._id}><td>{payout.seller?.name || 'Seller'}</td><td>PKR {Number(payout.amount).toFixed(2)}</td><td>{payout.method}</td><td>{payout.accountTitle}<br />{payout.accountNumber}</td><td><span className="pill yellow">{payout.status}</span></td><td><div className="tableActions">{payout.status === 'requested' && <button className="softButton" onClick={() => update(payout._id, 'processing')}>Processing</button>}{['requested', 'processing'].includes(payout.status) && <button className="softButton" onClick={() => update(payout._id, 'paid')}>Paid</button>}{payout.status !== 'paid' && <button className="dangerButton" onClick={() => update(payout._id, 'rejected')}>Reject</button>}</div></td></tr>)}</tbody></table>}
+      </DataPanel>
+    </>
+  );
+}
+
 function Protected({ auth, children }) {
   if (!auth.user) return <Navigate to="/login" replace />;
   if (auth.user.role !== 'super_admin') return <Navigate to="/login" replace />;
@@ -520,6 +592,9 @@ function App() {
         <Route path="/customers" element={<Protected auth={auth}><AdminShell auth={auth}><UsersPage role="customer" title="Customers" subtitle="Real customer accounts from the database." /></AdminShell></Protected>} />
         <Route path="/products" element={<Protected auth={auth}><AdminShell auth={auth}><ProductsPage /></AdminShell></Protected>} />
         <Route path="/orders" element={<Protected auth={auth}><AdminShell auth={auth}><OrdersPage /></AdminShell></Protected>} />
+        <Route path="/payments" element={<Protected auth={auth}><AdminShell auth={auth}><PaymentsPage /></AdminShell></Protected>} />
+        <Route path="/commissions" element={<Protected auth={auth}><AdminShell auth={auth}><CommissionsPage /></AdminShell></Protected>} />
+        <Route path="/payouts" element={<Protected auth={auth}><AdminShell auth={auth}><PayoutsPage /></AdminShell></Protected>} />
         <Route path="/plans" element={<Protected auth={auth}><AdminShell auth={auth}><PlansPage /></AdminShell></Protected>} />
       </Routes>
     </BrowserRouter>

@@ -4,12 +4,14 @@ import { User } from '../models/User.js';
 import { ApiError } from '../utils/apiError.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 
+// getSellerProfile: returns the logged-in seller's business profile.
 export const getSellerProfile = asyncHandler(async (req, res) => {
   const profile = await SellerProfile.findOne({ user: req.user._id });
   if (!profile) throw new ApiError(404, 'Seller profile not found');
   res.json({ profile });
 });
 
+// updateSellerProfile: updates seller shop details and optionally the owner's account name.
 export const updateSellerProfile = asyncHandler(async (req, res) => {
   const allowed = ['shopName', 'description', 'category', 'phone', 'address', 'logoUrl', 'bannerUrl'];
   const updates = {};
@@ -32,6 +34,7 @@ export const updateSellerProfile = asyncHandler(async (req, res) => {
   res.json({ message: 'Profile updated', profile });
 });
 
+// listSellerPlans: returns available subscription plans for sellers.
 export const listSellerPlans = asyncHandler(async (req, res) => {
   const plans = await SubscriptionPlan.find({ isActive: true }).sort('priceMonthly');
   res.json({ plans });

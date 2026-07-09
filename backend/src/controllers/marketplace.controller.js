@@ -2,6 +2,7 @@ import { Product } from '../models/Product.js';
 import { RecommendationEvent } from '../models/RecommendationEvent.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 
+// listMarketplaceProducts: lists active marketplace products with search, filters, and sorting.
 export const listMarketplaceProducts = asyncHandler(async (req, res) => {
   const { q, category, minPrice, maxPrice, seller, sort } = req.query;
   const filter = { status: 'active' };
@@ -30,6 +31,7 @@ export const listMarketplaceProducts = asyncHandler(async (req, res) => {
   res.json({ products });
 });
 
+// getMarketplaceProduct: returns one active marketplace product for the public detail page.
 export const getMarketplaceProduct = asyncHandler(async (req, res) => {
   const product = await Product.findOne({ _id: req.params.id, status: 'active' }).populate(
     'sellerProfile',

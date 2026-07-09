@@ -5,6 +5,7 @@ import { cloudinary, isCloudinaryConfigured } from '../config/cloudinary.js';
 import { ApiError } from '../utils/apiError.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 
+// uploadBufferToCloudinary: streams an uploaded image buffer to Cloudinary.
 const uploadBufferToCloudinary = (buffer, folder) => {
   return new Promise((resolve, reject) => {
     const stream = cloudinary.uploader.upload_stream(
@@ -29,6 +30,7 @@ const extensionByMime = {
   'image/gif': '.gif'
 };
 
+// saveLocalImage: stores an uploaded image on local disk for development/testing.
 const saveLocalImage = async (file, req) => {
   const uploadDir = path.resolve('uploads', 'products');
   await fs.mkdir(uploadDir, { recursive: true });
@@ -42,6 +44,7 @@ const saveLocalImage = async (file, req) => {
   return `${baseUrl}/uploads/products/${filename}`;
 };
 
+// uploadImage: uploads a seller image to Cloudinary or local storage and returns its URL.
 export const uploadImage = asyncHandler(async (req, res) => {
   if (!req.file) {
     throw new ApiError(422, 'Image file is required');

@@ -17,6 +17,7 @@ export const createOrderSchema = z.object({
         quantity: z.number().int().positive()
       })
     ).min(1),
+    paymentMethod: z.enum(['cod', 'manual_bank', 'manual_jazzcash', 'manual_easypaisa', 'simulated_online', 'gateway']).default('cod'),
     shippingAddress: addressSchema
   })
 });

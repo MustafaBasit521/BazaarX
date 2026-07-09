@@ -162,6 +162,7 @@ function AppShell({ children }) {
     ['/seller', 'Dashboard', <Store size={19} />],
     ['/seller/products', 'Products', <Package size={19} />],
     ['/seller/orders', 'Orders', <ShoppingCart size={19} />],
+    ['/seller/wallet', 'Wallet', <BadgeDollarSign size={19} />],
     ['/seller/ai', 'AI Assistant', <Sparkles size={19} />],
     ['/seller/settings', 'Settings', <Settings size={19} />]
   ];
@@ -558,6 +559,7 @@ function CartPage({ cart, cartCount, updateQty, removeFromCart }) {
 function Checkout({ cart, clearCart }) {
   const [message, setMessage] = useState('');
   const [form, setForm] = useState({ firstName: '', lastName: '', email: '', street: '', city: '', phone: '' });
+  const [paymentMethod, setPaymentMethod] = useState('cod');
   const navigate = useNavigate();
 
   const placeOrder = async (event) => {
@@ -567,6 +569,7 @@ function Checkout({ cart, clearCart }) {
         method: 'POST',
         body: JSON.stringify({
           items: cart.map((item) => ({ product: item._id, quantity: item.quantity })),
+          paymentMethod,
           shippingAddress: {
             fullName: `${form.firstName} ${form.lastName}`.trim(),
             phone: form.phone,
@@ -578,7 +581,7 @@ function Checkout({ cart, clearCart }) {
         })
       });
       clearCart();
-      navigate('/order-success', { replace: true, state: { orderId: data.order?._id } });
+      navigate('/order-success', { replace: true, state: { orderId: data.order?._id, paymentId: data.payment?._id, paymentMethod } });
     } catch (err) {
       setMessage(err.message);
     }
@@ -592,8 +595,22 @@ function Checkout({ cart, clearCart }) {
         <form className="formCard" onSubmit={placeOrder}>
           <h2>Shipping Details</h2>
           {Object.entries(form).map(([key, value]) => <label key={key}>{key.replace(/([A-Z])/g, ' $1')}<input value={value} onChange={(e) => setForm({ ...form, [key]: e.target.value })} /></label>)}
+          <h2>Payment Method</h2>
+          <div className="paymentOptions">
+            {[
+              ['cod', 'Cash on Delivery', 'Pay when the seller delivers your order.'],
+              ['manual_jazzcash', 'Manual JazzCash', 'Upload proof after sending payment.'],
+              ['manual_easypaisa', 'Manual Easypaisa', 'Upload proof after sending payment.'],
+              ['simulated_online', 'Simulated Online', 'Development-only instant payment test.']
+            ].map(([value, title, text]) => (
+              <label className={paymentMethod === value ? 'paymentOption selected' : 'paymentOption'} key={value}>
+                <input type="radio" checked={paymentMethod === value} onChange={() => setPaymentMethod(value)} />
+                <span><b>{title}</b><small>{text}</small></span>
+              </label>
+            ))}
+          </div>
           {message && <p className="notice">{message}</p>}
-          <button className="primaryButton" type="submit" disabled={!cart.length}>Place COD Order</button>
+          <button className="primaryButton" type="submit" disabled={!cart.length}>Place Order</button>
         </form>
       </main>
     </div>
@@ -603,6 +620,19 @@ function Checkout({ cart, clearCart }) {
 function OrderSuccess() {
   const location = useLocation();
   const orderId = location.state?.orderId;
+  const paymentId = location.state?.paymentId;
+  const paymentMethod = location.state?.paymentMethod;
+  const [message, setMessage] = useState('');
+
+  const simulateSuccess = async () => {
+    if (!paymentId) return;
+    try {
+      await api(`/payments/${paymentId}/simulate-success`, { method: 'POST' });
+      setMessage('Simulated payment marked as paid. Seller wallet pending balance has been updated.');
+    } catch (err) {
+      setMessage(err.message);
+    }
+  };
 
   return (
     <div className="marketPage">
@@ -610,9 +640,12 @@ function OrderSuccess() {
       <main className="pageSection">
         <div className="successPanel">
           <span className="successIcon"><ShoppingBag size={28} /></span>
-          <h1>Order Confirmed</h1>
-          <p>Your COD order has been placed successfully. The seller can now see it in their orders dashboard.</p>
+          <h1>Order Placed</h1>
+          <p>Your order has been placed successfully. {paymentMethod === 'cod' ? 'Payment is pending as COD.' : 'Payment is waiting for completion/verification.'}</p>
           {orderId && <p className="orderRef">Order ID: <b>{String(orderId).slice(-8)}</b></p>}
+          {paymentMethod === 'simulated_online' && <button className="softButton" type="button" onClick={simulateSuccess}>Simulate Payment Success</button>}
+          {paymentMethod?.startsWith('manual_') && <p className="notice">Manual proof upload screen is ready through API; UI upload can be connected after payment account details are finalized.</p>}
+          {message && <p className="notice">{message}</p>}
           <div className="heroActions">
             <Link className="primaryButton" to="/marketplace">Continue Shopping</Link>
             <Link className="outlineButton" to="/account">View My Orders</Link>
@@ -756,7 +789,7 @@ function AddProduct() {
       <Link className="backLink" to="/seller/products"><ChevronLeft size={18} /></Link>
       <PageTitle title="Add New Product" subtitle="Fill in the details to list your product." />
       <form className="formStack" onSubmit={submit}>
-        <div className="formCard"><h2>Basic Information</h2><label>Product Name<input placeholder="Product name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></label><div className="twoCols"><label>Price ($)<input placeholder="0.00" value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} /></label><label>Stock Quantity<input placeholder="0" value={form.stock} onChange={(e) => setForm({ ...form, stock: e.target.value })} /></label></div><label>Category<select value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })}><option>Fashion</option><option>Beauty</option><option>Jewelry</option><option>Home</option></select></label><label>Product Image URL<input placeholder="https://example.com/product.jpg" value={form.imageUrl} onChange={(e) => setForm({ ...form, imageUrl: e.target.value })} /></label><div><p className="fieldLabel">Upload Image</p><label className="uploadPicker"><Camera size={18} /><span>{uploading ? 'Uploading...' : form.imageUrl ? 'Image ready' : 'Upload product image'}</span><input type="file" accept="image/*" onChange={uploadImage} /></label></div>{uploading && <p className="notice">Uploading image…</p>}</div>
+        <div className="formCard"><h2>Basic Information</h2><label>Product Name<input placeholder="Product name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></label><div className="twoCols"><label>Price ($)<input placeholder="0.00" value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} /></label><label>Stock Quantity<input placeholder="0" value={form.stock} onChange={(e) => setForm({ ...form, stock: e.target.value })} /></label></div><label>Category<select value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })}><option>Fashion</option><option>Beauty</option><option>Jewelry</option><option>Home</option></select></label><label>Product Image URL<input placeholder="https://example.com/product.jpg" value={form.imageUrl} onChange={(e) => setForm({ ...form, imageUrl: e.target.value })} /></label><div><p className="fieldLabel">Upload Image</p><label className="uploadPicker"><Camera size={18} /><span>{uploading ? 'Uploading...' : form.imageUrl ? 'Image ready' : 'Upload product image'}</span><input type="file" accept="image/*" onChange={uploadImage} /></label>{form.imageUrl && <img className="imagePreview" alt="Product upload preview" src={form.imageUrl} onError={handleImageError} />}</div>{uploading && <p className="notice">Uploading image…</p>}</div>
         <div className="formCard"><div className="sectionHead"><h2>Description</h2><button type="button" className="softButton" onClick={writeWithAi}><Sparkles size={16} /> Auto-write with AI</button></div><textarea placeholder="Write a compelling description..." value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />{message && <p className="errorText">{message}</p>}<button className="primaryButton" type="submit">Save Product</button></div>
       </form>
     </AppShell>
@@ -822,7 +855,7 @@ function EditProduct() {
             <label>Category<select value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })}><option>Fashion</option><option>Beauty</option><option>Jewelry</option><option>Home</option></select></label>
             <label>Status<select value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value })}><option value="active">Active</option><option value="inactive">Inactive</option><option value="draft">Draft</option></select></label>
           </div>
-          <label>Product Image URL<input value={form.imageUrl} onChange={(e) => setForm({ ...form, imageUrl: e.target.value })} /></label>
+          <label>Product Image URL<input value={form.imageUrl} onChange={(e) => setForm({ ...form, imageUrl: e.target.value })} />{form.imageUrl && <img className="imagePreview" alt="Product image preview" src={form.imageUrl} onError={handleImageError} />}</label>
           <label>Description<textarea value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} /></label>
           {message && <p className="errorText">{message}</p>}
           <button className="primaryButton" type="submit">Save Changes</button>
@@ -888,6 +921,63 @@ function SellerOrders() {
                 </tr>
               ))}</tbody>
             </table>}
+      </DataPanel>
+    </AppShell>
+  );
+}
+
+function SellerWalletPage() {
+  const [wallet, setWallet] = useState(null);
+  const [payouts, setPayouts] = useState([]);
+  const [form, setForm] = useState({ amount: '', method: 'bank_transfer', accountTitle: '', accountNumber: '', bankName: '' });
+  const [message, setMessage] = useState('');
+
+  const load = () => {
+    api('/seller/wallet').then((data) => setWallet(data.wallet)).catch((err) => setMessage(err.message));
+    api('/seller/payouts').then((data) => setPayouts(data.payouts || [])).catch(() => {});
+  };
+
+  useEffect(load, []);
+
+  const requestPayout = async (event) => {
+    event.preventDefault();
+    setMessage('');
+    try {
+      await api('/seller/payouts/request', {
+        method: 'POST',
+        body: JSON.stringify({ ...form, amount: Number(form.amount) })
+      });
+      setForm({ amount: '', method: 'bank_transfer', accountTitle: '', accountNumber: '', bankName: '' });
+      setMessage('Payout request submitted.');
+      load();
+    } catch (err) {
+      setMessage(err.message);
+    }
+  };
+
+  return (
+    <AppShell>
+      <PageTitle title="Wallet & Payouts" subtitle="Track earnings, BazaarX commission, and payout requests." />
+      <div className="metricGrid">
+        <Metric icon={<BadgeDollarSign />} label="Total Earnings" value={`PKR ${Number(wallet?.totalEarnings || 0).toFixed(2)}`} />
+        <Metric icon={<Truck />} label="Pending Balance" value={`PKR ${Number(wallet?.pendingBalance || 0).toFixed(2)}`} warn />
+        <Metric icon={<ShoppingBag />} label="Available Balance" value={`PKR ${Number(wallet?.availableBalance || 0).toFixed(2)}`} />
+        <Metric icon={<BadgeDollarSign />} label="Paid Out" value={`PKR ${Number(wallet?.paidOutBalance || 0).toFixed(2)}`} />
+      </div>
+      <form className="formCard" onSubmit={requestPayout}>
+        <h2>Request Payout</h2>
+        <div className="twoCols">
+          <label>Amount<input value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} placeholder="5000" /></label>
+          <label>Method<select value={form.method} onChange={(e) => setForm({ ...form, method: e.target.value })}><option value="bank_transfer">Bank Transfer</option><option value="jazzcash">JazzCash</option><option value="easypaisa">Easypaisa</option><option value="manual">Manual</option></select></label>
+        </div>
+        <label>Account Title<input value={form.accountTitle} onChange={(e) => setForm({ ...form, accountTitle: e.target.value })} /></label>
+        <label>Account Number<input value={form.accountNumber} onChange={(e) => setForm({ ...form, accountNumber: e.target.value })} /></label>
+        <label>Bank Name<input value={form.bankName} onChange={(e) => setForm({ ...form, bankName: e.target.value })} /></label>
+        {message && <p className="notice">{message}</p>}
+        <button className="primaryButton" type="submit">Request Payout</button>
+      </form>
+      <DataPanel search="Search payouts...">
+        {payouts.length === 0 ? <EmptyState title="No payouts yet" text="Payout requests will appear here." /> : <table><thead><tr><th>Amount</th><th>Method</th><th>Status</th><th>Requested</th></tr></thead><tbody>{payouts.map((payout) => <tr key={payout._id}><td>PKR {Number(payout.amount).toFixed(2)}</td><td>{payout.method}</td><td><span className="pill yellow">{payout.status}</span></td><td>{new Date(payout.requestedAt || payout.createdAt).toLocaleDateString()}</td></tr>)}</tbody></table>}
       </DataPanel>
     </AppShell>
   );
@@ -1261,12 +1351,20 @@ function Protected({ auth, children, roles }) {
 
 function App() {
   const auth = useAuth();
-  const [cart, setCart] = useState(() => JSON.parse(localStorage.getItem('bazaarx_cart') || '[]'));
+  const cartStorageKey = auth.user?.id ? `bazaarx_cart_${auth.user.id}` : 'bazaarx_cart_guest';
+  const [cart, setCart] = useState(() => JSON.parse(localStorage.getItem(cartStorageKey) || '[]'));
+  const [cartReadyKey, setCartReadyKey] = useState(cartStorageKey);
   const cartCount = cart.reduce((sum, item) => sum + item.quantity, 0);
 
   useEffect(() => {
-    localStorage.setItem('bazaarx_cart', JSON.stringify(cart));
-  }, [cart]);
+    setCart(JSON.parse(localStorage.getItem(cartStorageKey) || '[]'));
+    setCartReadyKey(cartStorageKey);
+  }, [cartStorageKey]);
+
+  useEffect(() => {
+    if (cartReadyKey !== cartStorageKey) return;
+    localStorage.setItem(cartStorageKey, JSON.stringify(cart));
+  }, [cart, cartReadyKey, cartStorageKey]);
 
   const cartApi = useMemo(() => ({
     addToCart(product) {
@@ -1308,6 +1406,7 @@ function App() {
         <Route path="/seller/products/new" element={<Protected auth={auth} roles={['seller']}><AddProduct /></Protected>} />
         <Route path="/seller/products/:id/edit" element={<Protected auth={auth} roles={['seller']}><EditProduct /></Protected>} />
         <Route path="/seller/orders" element={<Protected auth={auth} roles={['seller']}><SellerOrders /></Protected>} />
+        <Route path="/seller/wallet" element={<Protected auth={auth} roles={['seller']}><SellerWalletPage /></Protected>} />
         <Route path="/seller/customers" element={<Protected auth={auth} roles={['seller']}><CustomersPage /></Protected>} />
         <Route path="/seller/ai" element={<Protected auth={auth} roles={['seller']}><AiPage /></Protected>} />
         <Route path="/seller/subscription" element={<Protected auth={auth} roles={['seller']}><SubscriptionPage /></Protected>} />

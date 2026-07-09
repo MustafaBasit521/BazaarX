@@ -1,4 +1,5 @@
 import { Order } from '../models/Order.js';
+import { Payment } from '../models/Payment.js';
 import { Product } from '../models/Product.js';
 import { User } from '../models/User.js';
 import {
@@ -6,9 +7,12 @@ import {
   sendCustomerOrderPlacedEmail,
   sendSellerOrderReceivedEmail
 } from '../services/email.service.js';
+import { createPaymentForOrder, markPaymentPaid } from '../services/payment/paymentService.js';
+import { releaseSellerPendingBalanceAfterDelivery } from '../services/payment/walletService.js';
 import { ApiError } from '../utils/apiError.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 
+// createOrder: creates a customer order, safely reduces stock, and notifies customer/sellers.
 export const createOrder = asyncHandler(async (req, res) => {
   const quantityByProduct = req.body.items.reduce((map, item) => {
     map.set(item.product, (map.get(item.product) || 0) + item.quantity);
@@ -62,7 +66,9 @@ export const createOrder = asyncHandler(async (req, res) => {
       customer: req.user._id,
       items,
       shippingAddress: req.body.shippingAddress,
-      totalAmount
+      totalAmount,
+      paymentMethod: req.body.paymentMethod || 'cod',
+      paymentStatus: req.body.paymentMethod === 'cod' || !req.body.paymentMethod ? 'cod_pending' : 'pending'
     });
   } catch (error) {
     await Promise.all(
@@ -73,6 +79,7 @@ export const createOrder = asyncHandler(async (req, res) => {
     throw error;
   }
 
+  const payment = await createPaymentForOrder(order._id, req.user._id, req.body.paymentMethod || 'cod');
   sendCustomerOrderPlacedEmail(req.user, order);
   const sellerIds = [...new Set(order.items.map((item) => item.seller.toString()))];
   const sellers = await User.find({ _id: { $in: sellerIds } });
@@ -84,9 +91,10 @@ export const createOrder = asyncHandler(async (req, res) => {
     sendSellerOrderReceivedEmail(seller, sellerOrder);
   });
 
-  res.status(201).json({ message: 'Order placed', order });
+  res.status(201).json({ message: 'Order placed', order, payment });
 });
 
+// listMyOrders: returns seller orders or customer orders depending on the logged-in role.
 export const listMyOrders = asyncHandler(async (req, res) => {
   const filter =
     req.user.role === 'seller'
@@ -99,6 +107,7 @@ export const listMyOrders = asyncHandler(async (req, res) => {
   res.json({ orders });
 });
 
+// updateOrderStatus: lets a seller move an order through confirmed/shipped/delivered states.
 export const updateOrderStatus = asyncHandler(async (req, res) => {
   const existingOrder = await Order.findOne({
     _id: req.params.id,
@@ -110,6 +119,14 @@ export const updateOrderStatus = asyncHandler(async (req, res) => {
   const previousStatus = existingOrder.status;
   existingOrder.status = req.body.status;
   const order = await existingOrder.save();
+
+  if (req.body.status === 'delivered' && previousStatus !== 'delivered') {
+    const payment = await Payment.findOne({ order: order._id });
+    if (payment && payment.paymentMethod === 'cod' && payment.status === 'pending') {
+      await markPaymentPaid(payment._id, `COD-${Date.now()}`, { collectedOnDelivery: true });
+    }
+    await releaseSellerPendingBalanceAfterDelivery(order._id);
+  }
 
   if (req.body.status === 'confirmed' && previousStatus !== 'confirmed') {
     const customer = await User.findById(order.customer);

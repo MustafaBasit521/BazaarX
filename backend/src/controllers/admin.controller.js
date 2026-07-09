@@ -6,6 +6,7 @@ import { User } from '../models/User.js';
 import { ApiError } from '../utils/apiError.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 
+// getDashboardStats: calculates platform totals for the admin overview dashboard.
 export const getDashboardStats = asyncHandler(async (req, res) => {
   const [sellers, customers, products, activeProducts, orders, revenue] = await Promise.all([
     User.countDocuments({ role: 'seller' }),
@@ -28,6 +29,7 @@ export const getDashboardStats = asyncHandler(async (req, res) => {
   });
 });
 
+// listUsers: returns admin-filtered users, optionally by role.
 export const listUsers = asyncHandler(async (req, res) => {
   const role = req.query.role;
   const filter = role ? { role } : {};
@@ -36,6 +38,7 @@ export const listUsers = asyncHandler(async (req, res) => {
   res.json({ users });
 });
 
+// updateUserStatus: lets admin activate, warn, or suspend a non-admin account.
 export const updateUserStatus = asyncHandler(async (req, res) => {
   const user = await User.findById(req.params.id);
   if (!user) throw new ApiError(404, 'User not found');
@@ -58,6 +61,7 @@ export const updateUserStatus = asyncHandler(async (req, res) => {
   res.json({ message: 'User status updated', user });
 });
 
+// listAdminProducts: returns products with seller details for moderation.
 export const listAdminProducts = asyncHandler(async (req, res) => {
   const products = await Product.find()
     .populate('sellerProfile', 'shopName slug')
@@ -67,6 +71,7 @@ export const listAdminProducts = asyncHandler(async (req, res) => {
   res.json({ products });
 });
 
+// listAdminOrders: returns recent marketplace orders for admin review.
 export const listAdminOrders = asyncHandler(async (req, res) => {
   const orders = await Order.find()
     .populate('customer', 'name email')
@@ -76,6 +81,7 @@ export const listAdminOrders = asyncHandler(async (req, res) => {
   res.json({ orders });
 });
 
+// listAdminPlans: returns subscription plans configured in the database.
 export const listAdminPlans = asyncHandler(async (req, res) => {
   const plans = await SubscriptionPlan.find().sort('priceMonthly');
   res.json({ plans });

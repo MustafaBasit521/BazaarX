@@ -4,6 +4,7 @@ import { ApiError } from '../utils/apiError.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { generateAiText, getAiProvider } from '../services/ai.service.js';
 
+// generateText: generates AI content for subscribed sellers and deducts AI credits.
 export const generateText = asyncHandler(async (req, res) => {
   const sellerProfile = await SellerProfile.findOne({ user: req.user._id });
   if (!sellerProfile) throw new ApiError(404, 'Seller profile not found');
@@ -30,6 +31,7 @@ export const generateText = asyncHandler(async (req, res) => {
   res.json({ output, remainingCredits: sellerProfile.aiCredits, provider, history });
 });
 
+// listAiHistory: returns the logged-in seller's recent AI generation history.
 export const listAiHistory = asyncHandler(async (req, res) => {
   const history = await AIHistory.find({ seller: req.user._id }).sort('-createdAt').limit(50);
   res.json({ history });

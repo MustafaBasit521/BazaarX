@@ -1,6 +1,7 @@
 import { env } from '../config/env.js';
 
 // ── Mock templates (used when no AI key is configured) ──────────────────────
+// mockGenerate: creates safe template-based AI output when no real provider is configured.
 const mockGenerate = ({ type, prompt, tone, productName }) => {
   const toneText = tone ? `${tone} ` : '';
   const productText = productName ? ` for ${productName}` : '';
@@ -15,6 +16,7 @@ const mockGenerate = ({ type, prompt, tone, productName }) => {
 };
 
 // ── Gemini AI generator ─────────────────────────────────────────────────────
+// geminiGenerate: sends the seller prompt to Gemini and returns generated content.
 const geminiGenerate = async ({ type, prompt, tone, productName }) => {
   const { GoogleGenerativeAI } = await import('@google/generative-ai');
   const genAI = new GoogleGenerativeAI(env.geminiApiKey);
@@ -47,6 +49,7 @@ Give 3 actionable, specific insights to improve their sales performance. Focus o
   return result.response.text().trim();
 };
 
+// withTimeout: prevents slow AI requests from hanging the API forever.
 const withTimeout = (promise, ms, label) => {
   return Promise.race([
     promise,
@@ -57,6 +60,7 @@ const withTimeout = (promise, ms, label) => {
 };
 
 // ── Main export ─────────────────────────────────────────────────────────────
+// generateAiText: chooses the configured AI provider and falls back to mock output on failure.
 export const generateAiText = async (params) => {
   if (env.aiProvider === 'gemini' && env.geminiApiKey) {
     try {
@@ -69,5 +73,6 @@ export const generateAiText = async (params) => {
   return mockGenerate(params);
 };
 
+// getAiProvider: exposes which AI provider is currently active.
 export const getAiProvider = () =>
   env.aiProvider === 'gemini' && env.geminiApiKey ? 'gemini' : 'mock';

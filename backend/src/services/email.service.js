@@ -3,6 +3,7 @@ import { env } from '../config/env.js';
 
 const isSmtpConfigured = Boolean(env.smtpHost && env.smtpUser && env.smtpPass);
 
+// getTransporter: builds the SMTP transporter when email credentials are configured.
 const getTransporter = () => {
   if (!isSmtpConfigured) return null;
 
@@ -19,6 +20,7 @@ const getTransporter = () => {
 
 const transporter = getTransporter();
 
+// sendEmail: sends an email or logs a preview when SMTP is not configured.
 export const sendEmail = async ({ to, subject, text, html }) => {
   if (!env.mailEnabled || !to) return;
 
@@ -40,12 +42,16 @@ export const sendEmail = async ({ to, subject, text, html }) => {
   }
 };
 
+// money: formats numeric values as currency for email copy.
 const money = (value) => `$${Number(value || 0).toFixed(2)}`;
+// orderId: creates a short customer-friendly order reference.
 const orderId = (order) => order._id.toString().slice(-8).toUpperCase();
 
+// orderLines: formats order items for plain-text emails.
 const orderLines = (items = []) =>
   items.map((item) => `- ${item.name} x ${item.quantity}: ${money(item.lineTotal)}`).join('\n');
 
+// orderHtml: builds a simple HTML email body for order notifications.
 const orderHtml = (title, intro, order) => `
   <div style="font-family:Arial,sans-serif;color:#0b1c3a;line-height:1.5">
     <h2>${title}</h2>
@@ -59,6 +65,7 @@ const orderHtml = (title, intro, order) => `
   </div>
 `;
 
+// sendWelcomeEmail: emails users after account creation.
 export const sendWelcomeEmail = (user) =>
   sendEmail({
     to: user.email,
@@ -67,6 +74,7 @@ export const sendWelcomeEmail = (user) =>
     html: `<p>Hi <strong>${user.name}</strong>, your BazaarX ${user.role} account has been created successfully.</p>`
   });
 
+// sendCustomerOrderPlacedEmail: tells customers their order was placed and awaits confirmation.
 export const sendCustomerOrderPlacedEmail = (customer, order) =>
   sendEmail({
     to: customer.email,
@@ -75,6 +83,7 @@ export const sendCustomerOrderPlacedEmail = (customer, order) =>
     html: orderHtml('Order placed', `Hi ${customer.name}, your order has been placed. Please wait for seller confirmation.`, order)
   });
 
+// sendSellerOrderReceivedEmail: tells sellers a new order arrived.
 export const sendSellerOrderReceivedEmail = (seller, order) =>
   sendEmail({
     to: seller.email,
@@ -83,6 +92,7 @@ export const sendSellerOrderReceivedEmail = (seller, order) =>
     html: orderHtml('New order received', `Hi ${seller.name}, you received a new order.`, order)
   });
 
+// sendCustomerOrderConfirmedEmail: tells customers the seller confirmed their order.
 export const sendCustomerOrderConfirmedEmail = (customer, order) =>
   sendEmail({
     to: customer.email,

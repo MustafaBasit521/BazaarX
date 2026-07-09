@@ -7,6 +7,7 @@ import { signToken } from '../utils/jwt.js';
 import { slugify } from '../utils/slugify.js';
 import { sendWelcomeEmail } from '../services/email.service.js';
 
+// publicUser: returns only safe user fields for API responses.
 const publicUser = (user) => ({
   id: user._id,
   name: user.name,
@@ -15,6 +16,7 @@ const publicUser = (user) => ({
   status: user.status
 });
 
+// register: creates a customer or seller account and related profile.
 export const register = asyncHandler(async (req, res) => {
   const { name, email, password, role, shopName, phone } = req.body;
 
@@ -54,6 +56,7 @@ export const register = asyncHandler(async (req, res) => {
   });
 });
 
+// login: verifies credentials, checks account status, and returns a JWT session.
 export const login = asyncHandler(async (req, res) => {
   const { email, password } = req.body;
   const user = await User.findOne({ email }).select('+password');
@@ -76,6 +79,7 @@ export const login = asyncHandler(async (req, res) => {
   });
 });
 
+// getMe: returns the currently authenticated user's public profile.
 export const getMe = asyncHandler(async (req, res) => {
   res.json({ user: publicUser(req.user) });
 });

@@ -49,12 +49,12 @@ const orderSchema = new mongoose.Schema(
     },
     paymentMethod: {
       type: String,
-      enum: ['cod'],
+      enum: ['cod', 'manual_bank', 'manual_jazzcash', 'manual_easypaisa', 'simulated_online', 'gateway'],
       default: 'cod'
     },
     paymentStatus: {
       type: String,
-      enum: ['pending', 'paid', 'failed'],
+      enum: ['pending', 'cod_pending', 'paid', 'failed', 'cancelled', 'refunded'],
       default: 'pending'
     },
     status: {
