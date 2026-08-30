@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "findings": [
+    {
+      "tool": "gitleaks",
+      "rule": "generic-api-key",
+      "file": "backend/.env",
+      "message": "Detected a Generic API Key, potentially exposing access to various services and sensitive operations."
+    }
+  ]
+}
