@@ -322,7 +322,7 @@ function UsersPage({ role, title, subtitle }) {
   };
 
   const filtered = users.filter((u) => {
-    const matchesSearch = !q || u.name.toLowerCase().includes(q.toLowerCase()) || u.email.toLowerCase().includes(q.toLowerCase());
+    const matchesSearch = !q || (u.name?.toLowerCase() || '').includes(q.toLowerCase()) || (u.email?.toLowerCase() || '').includes(q.toLowerCase());
     const matchesStatus = !statusFilter || u.status === statusFilter;
     return matchesSearch && matchesStatus;
   });
@@ -393,8 +393,8 @@ function ProductsPage() {
   const productCategories = [...new Set(products.map((product) => product.category).filter(Boolean))];
   const filteredProducts = products.filter((product) => {
     const matchesSearch = !q ||
-      product.name.toLowerCase().includes(q.toLowerCase()) ||
-      product.category.toLowerCase().includes(q.toLowerCase()) ||
+      (product.name?.toLowerCase() || '').includes(q.toLowerCase()) ||
+      (product.category?.toLowerCase() || '').includes(q.toLowerCase()) ||
       (product.sellerProfile?.shopName || '').toLowerCase().includes(q.toLowerCase());
     const matchesStatus = !statusFilter || product.status === statusFilter;
     const matchesCategory = !categoryFilter || product.category === categoryFilter;

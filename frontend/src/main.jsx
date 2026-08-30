@@ -214,23 +214,17 @@ function Landing() {
         <nav>
           <Link to="/marketplace">Marketplace</Link>
           <Link to="/login">Log in</Link>
-          <ThemeToggle />
           <Link className="darkButton small" to="/register">Get Started</Link>
         </nav>
       </header>
       <section className="hero">
         <div className="heroMesh" aria-hidden="true" />
         <span className="liveBadge"><Sparkles size={14} /> BazaarX AI 2.0 is now live</span>
-        <h1>Launch and Grow Your <span>Online Shop with AI</span></h1>
-        <p>The ultimate multi-vendor marketplace and AI seller assistant. Create your shop, automate descriptions, and sell to thousands of customers instantly.</p>
+        <h1>Launch Your Shop,<br/><span>Sell to the World</span></h1>
+        <p>The marketplace built for Instagram creators. No coding. No hassle. Just sell.</p>
         <div className="heroActions">
-          <Link className="primaryButton magnetic" to="/register">Open a Shop</Link>
-          <Link className="outlineButton magnetic" to="/marketplace">Explore Marketplace</Link>
-        </div>
-        <small>No credit card required. 14-day free trial.</small>
-        <div className="browserMock">
-          <div className="windowDots"><i /><i /><i /></div>
-          <img alt="Marketplace preview" src={placeholderImage} />
+          <Link className="primaryButton magnetic" to="/register">Open a Shop — Free</Link>
+          <Link className="outlineButton magnetic" to="/marketplace">Explore</Link>
         </div>
       </section>
       <section className="howItWorks">
@@ -255,7 +249,7 @@ function Landing() {
 }
 
 function AuthPage({ children, wide = false }) {
-  return <div className={`authPage ${wide ? 'wide' : ''}`}><div className="authArt"><Brand /><h2>Build your marketplace command center.</h2><p>AI-assisted selling, curated shopping, and live store operations in one place.</p></div><div className="authCard">{children}</div></div>;
+  return <div className={`authPage ${wide ? 'wide' : ''}`}><div className="authArt"><Brand /><h2>Build your marketplace command center.</h2><p>AI-assisted selling, curated shopping, and live store operations in one place.</p></div><div className="authCard"><div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 20 }}><ThemeToggle /></div>{children}</div></div>;
 }
 
 function Login({ auth }) {
@@ -1248,7 +1242,7 @@ function AccountPage({ auth }) {
 
   return (
     <div className="marketPage">
-      <header className="landingNav"><Brand /><Link to="/marketplace">Return to Shop</Link></header>
+      <header className="topBar"><Brand /><Link to="/marketplace">Return to Shop</Link></header>
       <main className="pageSection">
         <div className="accountCard">
           <div className="profileHead">
@@ -1269,7 +1263,7 @@ function AccountPage({ auth }) {
             {loadingOrders && <p style={{ color: 'var(--muted)' }}>Loading orders…</p>}
             {!loadingOrders && orders.length === 0 && <EmptyState title="No orders yet" text="Your orders will appear here after you complete checkout." />}
             {orders.map((order) => (
-              <div key={order._id} style={{ background: '#fff', border: '1px solid var(--line)', borderRadius: 14, marginBottom: 14, padding: 18 }}>
+              <div key={order._id} style={{ background: 'var(--surface)', border: '1px solid var(--line)', borderRadius: 14, marginBottom: 14, padding: 18 }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
                   <div>
                     <b>Order #{order._id.slice(-8).toUpperCase()}</b>
